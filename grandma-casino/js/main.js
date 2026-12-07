@@ -1,0 +1,61 @@
+// App start: header, bottom navigation, routes, family messages, break reminder.
+import { state, save } from './state.js';
+import { h, route, renderRoute, renderHeader, go, modal } from './ui.js';
+import { play } from './audio.js';
+import { renderLobby, renderMail } from './lobby.js';
+import { renderSlots } from './slots/view.js';
+import { renderSolitaire } from './solitaire.js';
+import { renderShop, renderHome, renderProfile } from './shop.js';
+import { renderFamily, loadFamily, unreadMessages, applyTextSize } from './family.js';
+
+applyTextSize();
+renderHeader();
+
+const nav = document.getElementById('nav');
+[['#/lobby', '🎰', 'Casino'], ['#/solitaire', '🃏', 'Solitaire'], ['#/home', '🏡', 'My Home'], ['#/shop', '🛍️', 'Shop']].forEach(([href, e, t]) =>
+  nav.append(h('button', { class: 'nav-btn', 'data-href': href, onclick: () => { play('tap'); go(href); } }, h('span', { class: 'nav-e' }, e), h('span', { class: 'nav-t' }, t))));
+
+route(/^#\/lobby$/, renderLobby);
+route(/^#\/slots\/(\w+)$/, renderSlots);
+route(/^#\/solitaire$/, renderSolitaire);
+route(/^#\/shop$/, (m) => renderShop(m, 'home'));
+route(/^#\/shop\/(\w+)$/, renderShop);
+route(/^#\/home$/, renderHome);
+route(/^#\/profile$/, renderProfile);
+route(/^#\/mail$/, renderMail);
+route(/^#\/family$/, renderFamily);
+document.addEventListener('equip', renderHeader);
+
+renderRoute();
+
+loadFamily().then(() => {
+  if (!state.name && unreadMessages().length === 0) return;
+});
+addEventListener('family-loaded', () => {
+  if ((location.hash || '#/lobby') === '#/lobby' && unreadMessages().length) {
+    document.querySelector('.mail-banner')?.classList.add('attention');
+    play('mail');
+  }
+});
+
+// Gentle break reminder (set in the Family Corner). Off unless family turns it on.
+let sessionStart = Date.now();
+let lastActive = Date.now();
+addEventListener('pointerdown', () => {
+  if (Date.now() - lastActive > 15 * 60 * 1000) sessionStart = Date.now();
+  lastActive = Date.now();
+}, { passive: true });
+setInterval(async () => {
+  const mins = state.settings.breakMinutes;
+  if (!mins || document.visibilityState !== 'visible') return;
+  if (Date.now() - sessionStart >= mins * 60 * 1000) {
+    sessionStart = Date.now();
+    await modal(h('div', { class: 'reward-box' }, h('div', { class: 'piggy' }, '☕'), h('div', { class: 'reward-title' }, 'Time for a little break?'), h('div', { class: 'reward-line' }, 'Stretch your legs, have a glass of water. Your coins will be right here!')), {
+      buttons: [{ label: 'Okay!', value: true }],
+    });
+  }
+}, 30_000);
+
+// Offline support & home-screen app
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+save();

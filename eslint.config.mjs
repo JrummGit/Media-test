@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Grandma's casino is a separate static app with its own tools.
+    "grandma-casino/**",
   ]),
 ]);
 

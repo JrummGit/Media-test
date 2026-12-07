@@ -1,0 +1,92 @@
+// Little synthesized sounds, so there are no sound files to download.
+import { state } from './state.js';
+
+let ctx = null;
+let master = null;
+
+export function unlockAudio() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.5;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+['pointerdown', 'touchend', 'keydown'].forEach((e) => addEventListener(e, unlockAudio, { passive: true }));
+
+function tone(freq, start, dur, { type = 'sine', vol = 0.3, slide = 0, attack = 0.005 } = {}) {
+  const t = ctx.currentTime + start;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+function noise(start, dur, vol = 0.2, freq = 2000) {
+  const t = ctx.currentTime + start;
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = freq;
+  const g = ctx.createGain();
+  g.gain.value = vol;
+  src.connect(f).connect(g).connect(master);
+  src.start(t);
+}
+
+const N = (n) => 440 * Math.pow(2, (n - 69) / 12);
+
+const SOUNDS = {
+  tap() { tone(900, 0, 0.06, { type: 'triangle', vol: 0.15 }); },
+  spin() { noise(0, 0.35, 0.15, 1200); tone(300, 0, 0.3, { type: 'sawtooth', vol: 0.05, slide: 400 }); },
+  reelStop() { tone(180, 0, 0.09, { type: 'square', vol: 0.12 }); noise(0, 0.05, 0.15, 3000); },
+  tease() { [0, 0.12, 0.24, 0.36].forEach((t, i) => tone(N(72 + i * 2), t, 0.12, { type: 'square', vol: 0.06 })); },
+  smallWin() { [72, 76, 79].forEach((n, i) => tone(N(n), i * 0.08, 0.18, { type: 'triangle', vol: 0.2 })); },
+  win() { [72, 76, 79, 84, 79, 84].forEach((n, i) => tone(N(n), i * 0.09, 0.22, { type: 'triangle', vol: 0.22 })); },
+  bigWin() {
+    const seq = [60, 64, 67, 72, 76, 79, 84, 88, 91, 96];
+    seq.forEach((n, i) => { tone(N(n), i * 0.07, 0.3, { type: 'square', vol: 0.08 }); tone(N(n - 12), i * 0.07, 0.3, { type: 'triangle', vol: 0.15 }); });
+    [0, 0.25, 0.5].forEach((t) => [72, 76, 79, 84].forEach((n) => tone(N(n), 0.8 + t, 0.4, { type: 'triangle', vol: 0.1 })));
+  },
+  coin() { tone(N(88), 0, 0.08, { type: 'square', vol: 0.06 }); tone(N(95), 0.06, 0.2, { type: 'square', vol: 0.06 }); },
+  coins() { for (let i = 0; i < 8; i++) { tone(N(88 + (i % 3) * 2), i * 0.06, 0.1, { type: 'square', vol: 0.05 }); } },
+  feature() {
+    [67, 72, 76, 79, 84].forEach((n, i) => tone(N(n), i * 0.11, 0.35, { type: 'sawtooth', vol: 0.07 }));
+    tone(N(48), 0, 0.9, { type: 'triangle', vol: 0.2 });
+  },
+  levelUp() {
+    [72, 74, 76, 77, 79, 81, 83, 84].forEach((n, i) => tone(N(n), i * 0.06, 0.25, { type: 'triangle', vol: 0.18 }));
+    [84, 88, 91].forEach((n) => tone(N(n), 0.55, 0.8, { type: 'triangle', vol: 0.12 }));
+  },
+  tick() { tone(1400, 0, 0.03, { type: 'square', vol: 0.06 }); },
+  card() { noise(0, 0.07, 0.25, 2500); },
+  flip() { noise(0, 0.05, 0.2, 4000); tone(600, 0, 0.04, { type: 'triangle', vol: 0.05 }); },
+  bad() { tone(200, 0, 0.15, { type: 'triangle', vol: 0.15, slide: -60 }); },
+  lock() { tone(N(79), 0, 0.12, { type: 'square', vol: 0.08 }); tone(N(91), 0.05, 0.25, { type: 'triangle', vol: 0.15 }); },
+  mail() { [79, 84, 88].forEach((n, i) => tone(N(n), i * 0.15, 0.4, { type: 'sine', vol: 0.25 })); },
+  pop() { tone(500, 0, 0.12, { type: 'sine', vol: 0.25, slide: 500 }); },
+};
+
+export function play(name) {
+  if (!state.settings.sound || !ctx || ctx.state !== 'running') return;
+  try {
+    SOUNDS[name]?.();
+  } catch (e) {
+    /* ignore */
+  }
+}

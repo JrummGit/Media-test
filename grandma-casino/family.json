@@ -1,0 +1,13 @@
+{
+  "grandmaName": "Grandma",
+  "familyPin": "1234",
+  "messages": [
+    {
+      "id": "welcome",
+      "from": "Jordan",
+      "date": "2026-12-07",
+      "text": "Hi Grandma! I made this casino just for you. It's all for fun — no real money, ever. Here's a little something to get you started. Love you! ❤️",
+      "giftCoins": 5000000
+    }
+  ]
+}
