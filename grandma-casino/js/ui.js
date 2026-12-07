@@ -2,6 +2,7 @@
 import { state, onChange, xpToNext } from './state.js';
 import { item } from './catalog.js';
 import { play } from './audio.js';
+import { vipFor } from './glitz.js';
 
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -44,7 +45,7 @@ export function renderHeader() {
   hdr.append(
     h('button', { class: 'hdr-profile', 'aria-label': 'My profile', onclick: () => go('#/profile') }, avatarEl(52), h('span', { class: 'lvl-badge' }, state.level)),
     h('div', { class: 'hdr-xp', onclick: () => go('#/profile') },
-      h('div', { class: 'xp-label' }, `Level ${state.level}`),
+      h('div', { class: 'xp-label' }, h('span', { class: 'xp-lvl' }, `Level ${state.level}`), h('span', { class: 'vip-chip', style: `--c:${vipFor(state.level).c}` }, `${vipFor(state.level).e} ${vipFor(state.level).name}`)),
       h('div', { class: 'xp-bar' }, h('div', { class: 'xp-fill', style: `width:${pct}%` }))),
     h('div', { id: 'hdr-coins', class: 'coin-pill' }, coinIcon(), h('span', { id: 'hdr-coin-num' }, short(state.coins))),
   );
@@ -59,8 +60,8 @@ onChange(() => {
   }
   const fill = document.querySelector('.xp-fill');
   if (fill) fill.style.width = Math.min(100, (state.xp / xpToNext(state.level)) * 100) + '%';
-  const lbl = document.querySelector('.xp-label');
-  if (lbl) lbl.textContent = `Level ${state.level}`;
+  const lbl = document.querySelector('.xp-lvl');
+  if (lbl && lbl.textContent !== `Level ${state.level}`) renderHeader();
   const badge = document.querySelector('.lvl-badge');
   if (badge) badge.textContent = state.level;
 });

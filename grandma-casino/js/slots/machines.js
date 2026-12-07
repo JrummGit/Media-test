@@ -57,7 +57,7 @@ export const MACHINES = [
         { x: 20, w: 11 }, { x: 75, w: 3 }, { x: 20, w: 11 }, { x: 250, w: 1, label: 'JACKPOT' },
       ],
     },
-    payScale: 0.28,
+    payScale: 0.246,
   },
   {
     id: 'diamond',
@@ -86,7 +86,7 @@ export const MACHINES = [
     },
     weights: { W: 3, S: 2.6, seven: 3, bar3: 5, bell: 7, cherry: 8, A: 10, K: 11, Q: 12, J: 12 },
     feature: { type: 'freeSpins', title: 'Diamond Free Spins', awards: { 3: 10, 4: 15, 5: 25 }, multiplier: 3 },
-    payScale: 1.32,
+    payScale: 1.162,
   },
   {
     id: 'horseshoe',
@@ -124,7 +124,7 @@ export const MACHINES = [
       ],
       jackpots: { mini: 15, minor: 40, major: 150, grand: 1000 },
     },
-    payScale: 1.8,
+    payScale: 1.45,
   },
   {
     id: 'vegas',
@@ -153,7 +153,7 @@ export const MACHINES = [
     },
     weights: { W: 3, S: 2.6, showgirl: 3, dice: 5, cocktail: 6, tophat: 8, A: 10, K: 10, Q: 12, J: 12 },
     feature: { type: 'freeSpins', title: 'Neon Free Spins', awards: { 3: 10, 4: 15, 5: 25 }, multiplier: 1 },
-    payScale: 1.0,
+    payScale: 0.88,
   },
   {
     id: 'cherry',
@@ -186,7 +186,7 @@ export const MACHINES = [
       picks: [[2, 15], [3, 30], [4, 25], [5, 15], [6, 10], [8, 5]],
       prizes: [[2, 30], [3, 25], [5, 20], [8, 12], [10, 8], [20, 4], [50, 1]],
     },
-    payScale: 1.08,
+    payScale: 0.86,
   },
   {
     id: 'royal',
@@ -215,7 +215,7 @@ export const MACHINES = [
     },
     weights: { W: 1.2, S: 2.4, ring: 3, chalice: 5, gem: 7, coinbag: 8, A: 10, K: 11, Q: 12, J: 12 },
     feature: { type: 'freeSpins', title: 'Royal Free Spins', awards: { 3: 8, 4: 10, 5: 12 }, multiplier: 1, sticky: true },
-    payScale: 1.45,
+    payScale: 1.276,
   },
 ];
 

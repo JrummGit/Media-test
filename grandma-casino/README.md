@@ -25,7 +25,15 @@ All machines have win lines that light up, near-miss "tease" reels, Big / Huge /
 
 **Klondike Solitaire.** Tap a card to move it to the best spot, or drag it. Unlimited Undo, Hint (glows the card and where it goes), Draw 1 or Draw 3, "Finish for me!" auto-complete, and a card-cascade win celebration. Her game is saved if she leaves partway through.
 
-**Progress & rewards.** Levels and XP with level-up celebrations. A daily bonus wheel with a 7-day streak multiplier. Free coins every 2 hours. Coins for every solitaire win.
+**Progress & rewards.** Levels and XP with level-up celebrations, plus VIP tiers (Bronze → Silver → Gold → Platinum → Diamond → Royal) shown next to her level. A daily bonus wheel with a 7-day streak multiplier and a rare MEGA slice that opens a second, bigger wheel. A treasure chest that fills with coins every 2 hours. Coins for every solitaire win.
+
+**The sparkle.** Chasing marquee light bulbs, shiny gold lettering, light rays, floating theme decorations and screen flashes and shakes on big wins. Each slot machine is a lit-up gold cabinet with a name sign.
+- **Grand Jackpot:** a growing jackpot ticks up on the lobby's marquee sign. Every spin adds to it.
+- **Mystery Jackpot:** any spin can surprise her with a coin-pick game for the MINI, MINOR, MAJOR or GRAND jackpot.
+- **Lucky Meter:** fills a bit with every spin. When it's full, she spins the Lucky Bonus wheel.
+- **Daily Missions:** three new goals every day (spin 60 times, win a bonus game, win at solitaire…). Each one opens a treasure chest, and finishing all three opens the Master Chest.
+
+The machines are tuned to pay back a little more than she bets (about 105–108% including the jackpots and meter, checked with `tools/sim.mjs`). She'll see her balance creep up, and there's always the free refill if she ever runs low.
 
 **Shop & My Home.** She can spend her coins on 16 profile pictures, 7 frames, 7 card backs and 6 table colors. She can also decorate her home base with 50+ items: five house upgrades from a Cozy Cottage to a Royal Palace, window views, pets that talk when tapped, furniture, music, lights, and cars, a yacht and a helicopter for the driveway.
 

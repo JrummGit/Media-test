@@ -1,11 +1,13 @@
 // The lobby: greeting, family mail, bonuses and the game tiles.
 import { state, save, addCoins } from './state.js';
-import { h, fmt, short, go, modal, coinIcon } from './ui.js';
+import { h, fmt, short, go, modal, coinIcon, toast } from './ui.js';
 import { play } from './audio.js';
 import { MACHINES } from './slots/machines.js';
-import { dailyReady, claimDaily, streakDay, hourlyLeft, hourlyAmount, claimHourly } from './rewards.js';
+import { dailyReady, claimDaily, streakDay, hourlyLeft, claimHourly } from './rewards.js';
 import { family, unreadMessages, openMessage } from './family.js';
 import { flyCoins } from './fx.js';
+import { bulbs, gold, rays, chestSVG } from './glitz.js';
+import { ensureMissions, missionsReady, missionsDone } from './missions.js';
 import { solReward } from './solitaire.js';
 
 function greeting() {
@@ -18,12 +20,27 @@ function greeting() {
 
 export function renderLobby(main) {
   let timer = null;
+  let ticker = null;
   const wrap = h('div', { class: 'lobby' });
   main.append(wrap);
 
   function draw() {
     wrap.innerHTML = '';
-    wrap.append(h('h1', { class: 'greet' }, greeting()));
+    // ---- marquee sign with the growing Grand Jackpot ----
+    const jpNum = h('span', { class: 'jp-digits' }, fmt(state.jackpot.grand));
+    const hero = h('div', { class: 'hero' },
+      rays('rays-gold slow'),
+      h('div', { class: 'hero-crown' }, '👑'),
+      h('div', { class: 'hero-title' }, gold('LUCKY PALACE', 'xl')),
+      h('div', { class: 'hero-jp' }, h('div', { class: 'jp-label' }, '★ GRAND JACKPOT ★'), h('div', { class: 'jp-led' }, coinIcon(), jpNum)),
+      h('div', { class: 'hero-greet' }, greeting()));
+    bulbs(hero, { x: 14, y: 7 });
+    wrap.append(hero);
+    clearInterval(ticker);
+    ticker = setInterval(() => {
+      state.jackpot.grand += Math.round(37 + Math.random() * 260) * (1 + state.level * 0.2);
+      jpNum.textContent = fmt(state.jackpot.grand);
+    }, 120);
 
     const unread = unreadMessages();
     if (unread.length) {
@@ -34,42 +51,59 @@ export function renderLobby(main) {
       ));
     }
 
-    // bonuses
-    const daily = dailyReady()
-      ? h('button', { class: 'bonus-card ready', onclick: async () => { await claimDaily(); draw(); } },
-          h('div', { class: 'bonus-e spin-slow' }, '🎡'), h('div', { class: 'bonus-t' }, 'Daily Bonus'), h('div', { class: 'bonus-s' }, `Spin the wheel! Day ${streakDay()} ×${streakDay()}`))
-      : h('div', { class: 'bonus-card done' },
-          h('div', { class: 'bonus-e' }, '✅'), h('div', { class: 'bonus-t' }, 'Daily Bonus'), h('div', { class: 'bonus-s' }, `Collected! Day ${state.daily.streak} streak. See you tomorrow!`));
-    const left = hourlyLeft();
-    const hourlyS = h('div', { class: 'bonus-s' });
-    const hourly = h('button', { class: 'bonus-card ' + (left ? 'wait' : 'ready'), onclick: () => {
-      if (hourlyLeft()) return play('bad');
-      claimHourly(hourly);
+    // ---- bonuses: wheel, chest, missions ----
+    const dReady = dailyReady();
+    const daily = h('button', { class: 'bonus-card' + (dReady ? ' ready' : ' done'), onclick: async () => {
+      if (!dailyReady()) return play('bad');
+      await claimDaily();
       draw();
-    } }, h('div', { class: 'bonus-e' }, '💰'), h('div', { class: 'bonus-t' }, 'Free Coins'), hourlyS);
+    } }, h('div', { class: 'bonus-e' + (dReady ? ' spin-slow' : '') }, '🎡'), h('div', { class: 'bonus-t' }, 'Daily Wheel'), h('div', { class: 'bonus-s' }, dReady ? `SPIN NOW! Day ${streakDay()}` : `✓ Day ${state.daily.streak} done`));
+
+    const hourlyS = h('div', { class: 'bonus-s' });
+    const chestIco = chestSVG(64);
+    const chest = h('button', { class: 'bonus-card', onclick: async () => {
+      if (hourlyLeft()) {
+        play('bad');
+        toast('Your chest is still filling up with coins!');
+        return;
+      }
+      await claimHourly();
+      draw();
+    } }, h('div', { class: 'bonus-chest' }, chestIco), h('div', { class: 'bonus-t' }, 'Chest'), hourlyS);
     const updHourly = () => {
       const l = hourlyLeft();
       if (!l) {
-        hourlyS.textContent = `Collect ${short(hourlyAmount())}!`;
-        hourly.className = 'bonus-card ready';
+        hourlyS.textContent = 'OPEN ME!';
+        chest.className = 'bonus-card ready';
+        chestIco.classList.add('wiggle-loop');
       } else {
-        const s = Math.ceil(l / 1000);
-        hourlyS.textContent = `Ready in ${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+        const sec = Math.ceil(l / 1000);
+        hourlyS.textContent = `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+        chest.className = 'bonus-card done';
       }
     };
     updHourly();
     clearInterval(timer);
     timer = setInterval(updHourly, 1000);
-    wrap.append(h('div', { class: 'bonus-row' }, daily, hourly));
 
-    // slots
-    wrap.append(h('h2', { class: 'section' }, '🎰 Slot Machines'));
+    const ready = missionsReady();
+    const done = missionsDone();
+    const missions = h('button', { class: 'bonus-card' + (ready ? ' ready' : ''), onclick: () => { play('tap'); go('#/missions'); } },
+      ready ? h('div', { class: 'badge-count' }, ready) : null,
+      h('div', { class: 'bonus-e' }, '📜'), h('div', { class: 'bonus-t' }, 'Missions'),
+      h('div', { class: 'mini-dots' }, ensureMissions().map((m) => h('span', { class: m.progress >= m.goal ? 'on' : '' }))),
+      h('div', { class: 'bonus-s' }, `${done} of 3 done`));
+    wrap.append(h('div', { class: 'bonus-row' }, daily, chest, missions));
+
+    // ---- slots ----
+    wrap.append(h('h2', { class: 'section' }, gold('SLOT MACHINES')));
     const grid = h('div', { class: 'machine-grid' });
+    const hot = MACHINES.filter((m) => m.level <= state.level)[new Date().getDate() % MACHINES.filter((m) => m.level <= state.level).length];
     for (const m of MACHINES) {
       const locked = m.level > state.level;
       const isNew = !locked && m.level > 1 && !state.stats.machines[m.id];
-      grid.append(h('button', {
-        class: 'machine-tile' + (locked ? ' locked' : ''),
+      const tile = h('button', {
+        class: 'machine-tile' + (locked ? ' locked' : '') + ` art-${m.theme.key}`,
         style: `background:${m.theme.bg};--accent:${m.theme.accent}`,
         onclick: () => {
           if (locked) {
@@ -81,20 +115,24 @@ export function renderLobby(main) {
           go('#/slots/' + m.id);
         },
       },
-      h('div', { class: 'tile-lights' }),
-      isNew ? h('div', { class: 'tile-new' }, 'NEW!') : null,
+      locked ? null : rays('tile-rays'),
+      h('div', { class: 'tile-sheen' }),
+      isNew ? h('div', { class: 'tile-ribbon new' }, 'NEW!') : m === hot ? h('div', { class: 'tile-ribbon hot' }, 'HOT 🔥') : null,
       h('div', { class: 'tile-icon' }, m.theme.icon),
       h('div', { class: 'tile-name' }, m.name),
-      h('div', { class: 'tile-sub' }, locked ? `🔒 Level ${m.level}` : featureName(m)),
-      ));
+      h('div', { class: 'tile-sub' }, locked ? `🔒 Level ${m.level}` : featureName(m)));
+      if (!locked) bulbs(tile, { x: 7, y: 6, inset: 5 });
+      grid.append(tile);
     }
     wrap.append(grid);
 
-    wrap.append(h('h2', { class: 'section' }, '🃏 Card Games'));
-    wrap.append(h('button', { class: 'sol-tile', onclick: () => { play('tap'); go('#/solitaire'); } },
+    wrap.append(h('h2', { class: 'section' }, gold('CARD GAMES')));
+    const sol = h('button', { class: 'sol-tile', onclick: () => { play('tap'); go('#/solitaire'); } },
+      h('div', { class: 'tile-sheen' }),
       h('div', { class: 'sol-tile-cards' }, h('span', { class: 'mc' }, 'A♠'), h('span', { class: 'mc red' }, 'K♥'), h('span', { class: 'mc' }, 'Q♣')),
-      h('div', {}, h('div', { class: 'tile-name' }, 'Klondike Solitaire'), h('div', { class: 'tile-sub' }, `Win ${short(solReward())} coins a game!`)),
-    ));
+      h('div', {}, h('div', { class: 'tile-name' }, 'Klondike Solitaire'), h('div', { class: 'tile-sub' }, `Win ${short(solReward())} coins a game!`)));
+    bulbs(sol, { x: 12, y: 4, inset: 5 });
+    wrap.append(sol);
 
     if (family.messages.length) {
       wrap.append(h('button', { class: 'mailbox-link', onclick: () => go('#/mail') }, `💌 Family Mailbox (${family.messages.length})`));
@@ -107,6 +145,8 @@ export function renderLobby(main) {
   addEventListener('family-loaded', onFamily);
   return () => {
     clearInterval(timer);
+    clearInterval(ticker);
+    save();
     removeEventListener('family-loaded', onFamily);
   };
 }

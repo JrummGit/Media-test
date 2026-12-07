@@ -28,12 +28,15 @@ function fresh() {
     settings: { sound: true, textSize: 'large', drawThree: false, breakMinutes: 0, autoSpin: true, leftHanded: false },
     daily: { lastDay: null, streak: 0 },
     hourly: { last: 0 },
+    jackpot: { grand: 25_000_000 },
+    meter: { n: 0, bets: 0 },
+    missions: { day: null, list: [], masterClaimed: false },
     mail: { read: [], claimed: [] },
     stats: {
       spins: 0, wagered: 0, won: 0, biggestWin: 0, biggestWinMachine: '', features: 0, jackpots: 0,
       machines: {},
       solPlayed: 0, solWon: 0, solBestSeconds: 0, solStreak: 0, solBestStreak: 0,
-      minutesByDay: {}, firstDay: today(), lastSeen: Date.now(), refills: 0, giftsFromFamily: 0,
+      minutesByDay: {}, firstDay: today(), lastSeen: Date.now(), refills: 0, giftsFromFamily: 0, mysteryWins: 0, missionsDone: 0, chests: 0,
     },
     solitaireSave: null,
   };
@@ -85,6 +88,16 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 
 // Ask Safari to keep our data even if storage gets tight.
 navigator.storage?.persist?.().catch(() => {});
+
+// ---------- events (missions listen to these) ----------
+const trackers = new Set();
+export function onTrack(fn) {
+  trackers.add(fn);
+}
+/** Report something she did: 'spin' {bet, win, machine}, 'feature', 'bigWin', 'solWin', 'jackpot'. */
+export function track(type, data = {}) {
+  trackers.forEach((fn) => fn(type, data));
+}
 
 // ---------- coins ----------
 export function addCoins(n) {

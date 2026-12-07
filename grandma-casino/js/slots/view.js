@@ -1,10 +1,12 @@
 // The slot machine screen: reels, spin button, wins, and the bonus features.
-import { state, save, spend, addCoins, BETS, maxBetIndex } from '../state.js';
+import { state, save, spend, addCoins, BETS, maxBetIndex, track } from '../state.js';
 import { h, fmt, short, modal, toast, backBar, coinIcon } from '../ui.js';
 import { play } from '../audio.js';
 import { coinShower, confetti, sparkleEl, countUp, flyCoins, emojiBurst } from '../fx.js';
 import { awardXP, bigWin, winTier, prizeWheel, refillIfNeeded, queue } from '../rewards.js';
 import { machineById } from './machines.js';
+import { bulbs, gold, flash, shake, rays } from '../glitz.js';
+import { MYSTERY_CHANCE, MYSTERY_TIERS, mysterySequence, mysteryValue, METER_SPINS, METER_SEGMENTS } from './extras.js';
 import { spin as doSpin, fillerSymbol, wheelSpin, pickSequence, holdSpinStep, coinPayout, coinValue, isWild } from './engine.js';
 
 const LINE_COLORS = ['#ffe14d', '#ff4d6d', '#4dd2ff', '#7cff6b', '#ff9f43', '#c77dff', '#ffffff', '#00f5d4', '#f15bb5', '#fee440'];
@@ -28,7 +30,7 @@ export function renderSlots(main, id) {
   const infoBtn = h('button', { class: 'btn-round', 'aria-label': 'How to play', onclick: () => showPaytable(m, bet()) }, 'ⓘ');
   const screen = h('div', { class: `slots theme-${m.theme.key}`, style: `--accent:${m.theme.accent};--frame:${m.theme.frame};background:${m.theme.bg}` });
   const jackpotBar = m.feature.type === 'holdSpin' ? h('div', { class: 'jackpots' }) : null;
-  const banner = h('div', { class: 'feature-banner' }, m.blurb);
+  const banner = h('div', { class: 'feature-banner quiet' }, m.blurb);
   const blurbTimer = setTimeout(() => !screen.classList.contains('free-mode') && !screen.classList.contains('hold-mode') && banner.classList.add('quiet'), 6000);
   const reelsEl = h('div', { class: `reels reels-${m.reels}` });
   const linesSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -36,9 +38,15 @@ export function renderSlots(main, id) {
   linesSvg.setAttribute('viewBox', `0 0 ${m.reels} ${m.rows}`);
   linesSvg.setAttribute('preserveAspectRatio', 'none');
   const reelWindow = h('div', { class: 'reel-window' }, reelsEl, linesSvg);
-  const cabinet = h('div', { class: 'cabinet' },
-    h('div', { class: 'marquee' }, h('div', { class: 'bulbs' }), h('div', { class: 'marquee-title' }, m.name), h('div', { class: 'bulbs' })),
-    reelWindow);
+  const meterFill = h('div', { class: 'meter-fill' });
+  const meterTxt = h('div', { class: 'meter-txt' });
+  const meter = h('div', { class: 'meter' }, h('div', { class: 'meter-ico' }, '⚡'), h('div', { class: 'meter-bar' }, meterFill, meterTxt));
+  const topper = h('div', { class: 'topper' }, rays('rays-gold slow'), h('div', { class: 'topper-ico' }, m.theme.icon), h('div', { class: 'topper-name' }, gold(m.name.toUpperCase())));
+  const cabinet = h('div', { class: 'cabinet' }, meter, h('div', { class: 'reel-frame' }, reelWindow, h('div', { class: 'glass' })));
+  bulbs(cabinet, { x: 12, y: 9, inset: 3 });
+  const decor = h('div', { class: 'decor' });
+  const FLOAT = { classic: ['🍒', '⭐', '💰'], diamond: ['💎', '✨', '💠'], horseshoe: ['🪙', '✨', '🍀'], vegas: ['✨', '🎲', '⭐', '🍸'], cherry: ['🍒', '🍉', '🍋', '✨'], royal: ['👑', '💎', '✨'] }[m.theme.key] || ['✨'];
+  for (let i = 0; i < 14; i++) decor.append(h('span', { style: `left:${Math.random() * 100}%;animation-delay:${-Math.random() * 14}s;animation-duration:${10 + Math.random() * 8}s;font-size:${18 + Math.random() * 22}px` }, FLOAT[i % FLOAT.length]));
   const winLabel = h('div', { class: 'win-label' }, 'WIN');
   const winNum = h('div', { class: 'win-num' }, '0');
   const winMeter = h('div', { class: 'win-meter' }, winLabel, winNum);
@@ -53,14 +61,34 @@ export function renderSlots(main, id) {
     h('div', { class: 'bet-box' }, h('div', { class: 'bet-label' }, 'BET'), h('div', { class: 'bet-row' }, minus, betNum, plus)),
     spinBtn,
     autoBtn);
-  screen.append(...[backBar('', infoBtn), jackpotBar, banner, cabinet, winMeter, lineInfo, controls].filter(Boolean));
+  const bar = backBar('', infoBtn);
+  bar.querySelector('.back-title').replaceWith(topper);
+  screen.append(...[decor, bar, jackpotBar, banner, cabinet, winMeter, lineInfo, controls].filter(Boolean));
+  updateMeter();
   main.append(screen);
+
+  // ---------- Lucky Meter ----------
+  function updateMeter(bump) {
+    const pct = Math.min(100, (state.meter.n / METER_SPINS) * 100);
+    meterFill.style.width = pct + '%';
+    meterTxt.textContent = pct >= 100 ? 'LUCKY BONUS!' : `LUCKY METER ${Math.floor(pct)}%`;
+    if (bump) {
+      meter.classList.remove('bump');
+      void meter.offsetWidth;
+      meter.classList.add('bump');
+    }
+  }
+
+  // Glossy tiles behind the top-paying picture symbols
+  const ranked = Object.entries(m.symbols).filter(([, sy]) => sy.pays && !sy.wild && sy.g.t !== 'letter').sort((a, b) => Math.max(...Object.values(b[1].pays)) - Math.max(...Object.values(a[1].pays)));
+  const tierOf = {};
+  ranked.forEach(([k], i) => (tierOf[k] = i < 2 ? 'tier-hi' : 'tier-mid'));
 
   // ---------- reels ----------
   const reelEls = [];
   let cell = 70;
   function sizeReels() {
-    const avail = Math.min(screen.clientWidth - 28, 560);
+    const avail = Math.min(screen.clientWidth - 64, 540);
     cell = Math.floor(Math.min(avail / m.reels, m.reels === 3 ? 120 : 104));
     const apply = () => {
       reelsEl.style.setProperty('--cell', cell + 'px');
@@ -68,14 +96,16 @@ export function renderSlots(main, id) {
     };
     apply();
     // Shrink the reels until the spin button fits on screen (phones are short!).
-    const over = controls.getBoundingClientRect().bottom + 8 - innerHeight;
-    if (over > 0) {
-      cell = Math.max(50, Math.floor(cell - over / m.rows));
+    for (let i = 0; i < 4; i++) {
+      const over = controls.getBoundingClientRect().bottom + 8 - innerHeight;
+      if (over <= 0 || cell <= 48) break;
+      cell = Math.max(48, Math.floor(cell - over / m.rows) - 1);
       apply();
     }
     if (reelEls.length && !busy) buildReels(current);
   }
   sizeReels();
+  requestAnimationFrame(() => { sizeReels(); setTimeout(sizeReels, 300); });
   const onResize = () => sizeReels();
   addEventListener('resize', onResize);
 
@@ -84,7 +114,7 @@ export function renderSlots(main, id) {
   function symEl(key, coin, mult) {
     const sym = m.symbols[key];
     const g = sym.g;
-    const el = h('div', { class: `sym sym-${g.t}` });
+    const el = h('div', { class: `sym sym-${g.t} ${tierOf[key] || ''}` });
     switch (g.t) {
       case 'emoji': el.append(h('span', { class: 'e' }, g.v)); break;
       case 'seven': el.classList.add('c-' + g.c); el.append(h('span', {}, '7')); break;
@@ -205,6 +235,10 @@ export function renderSlots(main, id) {
   }
   function showWins(res) {
     clearWins();
+    // sparkle burst on every winning symbol
+    const cells = new Set();
+    res.wins.forEach((w) => w.positions.forEach(([r, row]) => cells.add(cellAt(r, row))));
+    cells.forEach((c) => c && sparkleEl(c, 8));
     const all = [];
     res.wins.forEach((w, i) => {
       all.push(...w.positions);
@@ -390,12 +424,25 @@ export function renderSlots(main, id) {
     if (!alive) return;
     await settle(res, bet(), false);
     awardXP(bet() / 1000);
+    state.jackpot.grand += Math.round(bet() * 0.015);
+    state.meter.n++;
+    state.meter.bets += bet();
+    updateMeter(true);
+    track('spin', { bet: bet(), win: res.total, machine: m.id });
+    if (Object.keys(res.triggers).length) track('feature');
 
     // Features
     if (res.triggers.freeSpins) await runFreeSpins(res.triggers.freeSpins, res);
     else if (res.triggers.wheel) await runWheel(res);
     else if (res.triggers.pick) await runPick(res);
     else if (res.triggers.holdSpin) await runHoldSpin(res);
+
+    // Surprises that can happen on any machine
+    if (alive && (Math.random() < MYSTERY_CHANCE || window.__lpMystery)) {
+      window.__lpMystery = false;
+      await runMystery();
+    }
+    if (alive && state.meter.n >= METER_SPINS) await runMeter();
 
     save();
     setBusy(false);
@@ -411,7 +458,14 @@ export function renderSlots(main, id) {
         await queue(() => bigWin(res.total, b));
       } else {
         play(res.total >= b * 3 ? 'win' : 'smallWin');
-        if (res.total >= b * 3) coinShower(1, 500);
+        winMeter.classList.remove('flashy');
+        void winMeter.offsetWidth;
+        winMeter.classList.add('flashy');
+        if (res.total >= b * 3) {
+          coinShower(1, 600);
+          shake(cabinet);
+        }
+        if (res.total >= b * 6) flash('#fff6c0');
       }
       if (!inFeature) {
         countUp(winNum, 0, res.total, 600);
@@ -436,12 +490,21 @@ export function renderSlots(main, id) {
 
   async function featureIntro(title, line, button = 'Start!') {
     play('feature');
-    confetti(140);
+    flash();
+    shake(cabinet, true);
+    confetti(160);
     stopAuto();
     state.stats.features++;
-    await modal(h('div', { class: 'feature-intro' }, h('div', { class: 'rays' }), h('div', { class: 'fi-title' }, title), h('div', { class: 'fi-line' }, line)), {
-      buttons: [{ label: button, value: true }],
-      className: 'modal-celebrate',
+    await new Promise((resolve) => {
+      const ov = h('div', { class: 'takeover', style: `--accent:${m.theme.accent}` },
+        rays('rays-gold'), rays('rays-2'),
+        h('div', { class: 'to-inner' },
+          h('div', { class: 'to-icon' }, m.theme.icon),
+          h('div', { class: 'to-title' }, gold(title.toUpperCase())),
+          h('div', { class: 'to-line' }, line),
+          h('button', { class: 'btn btn-gold btn-huge', onclick: () => { play('tap'); ov.classList.add('closing'); setTimeout(() => { ov.remove(); resolve(); }, 300); } }, button)));
+      document.body.append(ov);
+      coinShower(2, 1200);
     });
   }
   async function featureEnd(title, total, b) {
@@ -458,6 +521,72 @@ export function renderSlots(main, id) {
     winLabel.textContent = 'BONUS WIN';
     countUp(winNum, 0, total, 800);
     credit(total);
+  }
+
+  // ----- Mystery Jackpot -----
+  async function runMystery() {
+    const b = bet();
+    stopAuto();
+    await wait(400);
+    await featureIntro('Mystery Jackpot!', 'Pick the gold coins. Find 3 that match to win that jackpot!', 'Pick coins!');
+    const { winner, seq } = mysterySequence();
+    const counts = { mini: 0, minor: 0, major: 0, grand: 0 };
+    const plaques = {};
+    const total = await new Promise((resolve) => {
+      const plaqueRow = h('div', { class: 'myst-plaques' }, MYSTERY_TIERS.map((t) => (plaques[t.key] = h('div', { class: 'myst-plaque', style: `--c:${t.color}` },
+        h('div', { class: 'mp-name' }, t.name), h('div', { class: 'mp-val' }, short(mysteryValue(t.key, b, state.jackpot.grand))), h('div', { class: 'mp-dots' }, h('i'), h('i'), h('i'))))));
+      const grid = h('div', { class: 'myst-grid' });
+      const box = h('div', { class: 'myst-box' }, rays('rays-gold slow'), h('div', { class: 'myst-title' }, gold('MYSTERY JACKPOT')), plaqueRow, grid);
+      const back = h('div', { class: 'modal-back myst-back' }, box);
+      let i = 0;
+      let over = false;
+      for (let k = 0; k < 12; k++) {
+        const coin = h('button', { class: 'myst-coin' }, h('span', {}, '?'));
+        coin.addEventListener('click', async () => {
+          if (over || coin.classList.contains('open')) return;
+          const tier = seq[i++];
+          const t = MYSTERY_TIERS.find((x) => x.key === tier);
+          coin.classList.add('open');
+          coin.style.setProperty('--c', t.color);
+          coin.replaceChildren(h('span', {}, t.name));
+          counts[tier]++;
+          plaques[tier].querySelectorAll('i').forEach((d, n) => d.classList.toggle('on', n < counts[tier]));
+          play(counts[tier] === 2 ? 'tease' : 'coin');
+          sparkleEl(coin, 12);
+          if (counts[tier] === 3) {
+            over = true;
+            plaques[tier].classList.add('won');
+            play('levelUp');
+            flash(t.color);
+            confetti(120);
+            await wait(1400);
+            back.classList.add('closing');
+            setTimeout(() => back.remove(), 250);
+            resolve(mysteryValue(winner, b, state.jackpot.grand));
+          }
+        });
+        grid.append(coin);
+      }
+      document.body.append(back);
+    });
+    if (winner === 'grand') state.jackpot.grand = 25_000_000 + state.level * 1_000_000;
+    state.stats.jackpots++;
+    state.stats.mysteryWins++;
+    track('feature');
+    await featureEnd(`${winner.toUpperCase()} JACKPOT!`, total, b);
+  }
+
+  // ----- Lucky Meter bonus -----
+  async function runMeter() {
+    const avg = Math.round(state.meter.bets / Math.max(1, state.meter.n) / 1000) * 1000 || bet();
+    state.meter.n = 0;
+    state.meter.bets = 0;
+    stopAuto();
+    await featureIntro('Lucky Meter Full!', 'Your Lucky Meter is full! Spin the Lucky Bonus wheel!', 'Spin it!');
+    const idx = wheelSpin(METER_SEGMENTS);
+    await prizeWheel({ title: 'Lucky Bonus', segments: METER_SEGMENTS, labels: METER_SEGMENTS.map((x) => (x.label ? '★' + short(x.x * avg) : short(x.x * avg))), targetIndex: idx, subtitle: 'Prizes grow with your bets!' });
+    updateMeter();
+    await featureEnd('Lucky Bonus!', METER_SEGMENTS[idx].x * avg, avg);
   }
 
   // ----- Free spins -----

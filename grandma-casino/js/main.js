@@ -7,8 +7,10 @@ import { renderSlots } from './slots/view.js';
 import { renderSolitaire } from './solitaire.js';
 import { renderShop, renderHome, renderProfile } from './shop.js';
 import { renderFamily, loadFamily, unreadMessages, applyTextSize } from './family.js';
+import { renderMissions } from './missions.js';
 
 applyTextSize();
+document.body.prepend(Object.assign(document.createElement('div'), { id: 'bg' }));
 renderHeader();
 
 const nav = document.getElementById('nav');
@@ -24,6 +26,7 @@ route(/^#\/home$/, renderHome);
 route(/^#\/profile$/, renderProfile);
 route(/^#\/mail$/, renderMail);
 route(/^#\/family$/, renderFamily);
+route(/^#\/missions$/, renderMissions);
 document.addEventListener('equip', renderHeader);
 
 renderRoute();

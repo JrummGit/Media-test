@@ -1,10 +1,11 @@
 // Rewards: level-ups, big win celebrations, prize wheels, daily & free bonus, piggy bank refill.
-import { state, save, addCoins, addXP, levelReward, maxBetIndex, BETS, REFILL_COINS, today } from './state.js';
+import { state, save, addCoins, addXP, levelReward, maxBetIndex, BETS, REFILL_COINS, today, track } from './state.js';
 import { h, fmt, short, modal, coinIcon } from './ui.js';
 import { play } from './audio.js';
 import { coinShower, confetti, flyCoins, countUp, sparkleEl } from './fx.js';
 import { MACHINES } from './slots/machines.js';
 import { CATALOG } from './catalog.js';
+import { flash, shake, gold, openChest, vipFor } from './glitz.js';
 
 // One celebration at a time.
 let chain = Promise.resolve();
@@ -33,7 +34,7 @@ async function levelUp(L) {
   if (L === 2) unlocks.push('🃏 Solitaire pays more coins every level');
   const box = h('div', { class: 'levelup' },
     h('div', { class: 'rays' }),
-    h('div', { class: 'lu-title' }, 'LEVEL UP!'),
+    h('div', { class: 'lu-title' }, gold('LEVEL UP!')),
     h('div', { class: 'lu-star' }, h('span', {}, L)),
     h('div', { class: 'lu-reward' }, coinIcon(), ' ', fmt(reward)),
     unlocks.length ? h('ul', { class: 'lu-list' }, unlocks.map((u) => h('li', {}, u))) : null,
@@ -49,37 +50,49 @@ const TIERS = ['', 'BIG WIN!', 'HUGE WIN!', 'MEGA WIN!', 'EPIC WIN!'];
 
 export function bigWin(amount, bet, title) {
   return new Promise((resolve) => {
+    const ICONS = ['', '💰', '💎', '👑', '🏆'];
     const tierEl = h('div', { class: 'bw-tier t1' }, TIERS[1]);
+    const icon = h('div', { class: 'bw-icon' }, ICONS[1]);
     const amt = h('div', { class: 'bw-amount' }, '0');
     const sub = title ? h('div', { class: 'bw-sub' }, title) : null;
     const hint = h('div', { class: 'bw-hint' }, 'Tap to collect');
-    const ov = h('div', { class: 'bigwin' }, h('div', { class: 'rays' }), h('div', { class: 'bw-inner' }, sub, tierEl, amt, hint));
+    const ov = h('div', { class: 'bigwin' }, h('div', { class: 'rays rays-gold' }), h('div', { class: 'rays rays-2' }), h('div', { class: 'bw-glow' }),
+      h('div', { class: 'bw-inner' }, sub, icon, tierEl, h('div', { class: 'bw-plate' }, amt), hint));
     document.body.append(ov);
     play('bigWin');
+    flash('#fff6c0');
+    shake(document.body);
+    track('bigWin');
     const target = winTier(amount, bet);
-    const dur = 1800 + target * 900;
+    const dur = 2000 + target * 1100;
     let tier = 1;
     let done = false;
     coinShower(1 + target, dur);
-    const iv = setInterval(() => play('coin'), 160);
+    const iv = setInterval(() => play('coin'), 140);
+    const setTier = (t) => {
+      tierEl.textContent = TIERS[t];
+      tierEl.className = 'bw-tier pop t' + t;
+      icon.textContent = ICONS[t];
+      icon.className = 'bw-icon pop';
+      ov.dataset.tier = t;
+    };
     countUp(amt, 0, amount, dur, fmt, () => {
       const cur = parseInt(amt.textContent.replace(/,/g, ''), 10) || 0;
       const t = Math.max(1, winTier(cur, bet));
       if (t > tier) {
         tier = t;
-        tierEl.textContent = TIERS[t];
-        tierEl.className = 'bw-tier t' + t;
-        void tierEl.offsetWidth;
-        tierEl.classList.add('pop');
+        setTier(t);
         play('levelUp');
-        confetti(80);
+        flash(['', '#fff6c0', '#b9ffb0', '#b9ecff', '#ffc2f0'][t]);
+        shake(document.body, true);
+        confetti(100);
       }
     }).then(() => {
       clearInterval(iv);
       done = true;
-      tierEl.textContent = TIERS[target] || TIERS[1];
-      tierEl.className = 'bw-tier pop t' + Math.max(1, target);
-      setTimeout(finish, 3500);
+      if (Math.max(1, target) !== tier) setTier(Math.max(1, target));
+      amt.classList.add('final');
+      setTimeout(finish, 3800);
     });
     function finish() {
       if (!ov.isConnected) return;
@@ -113,7 +126,7 @@ export function prizeWheel({ title, segments, labels, targetIndex, subtitle, but
       const a1 = (((i + 1) * seg - 90 - seg / 2) * Math.PI) / 180;
       const p = document.createElementNS(svgNS, 'path');
       p.setAttribute('d', `M0 0 L${R * Math.cos(a0)} ${R * Math.sin(a0)} A${R} ${R} 0 0 1 ${R * Math.cos(a1)} ${R * Math.sin(a1)} Z`);
-      p.setAttribute('fill', segments[i].label ? '#111' : WHEEL_COLORS[i % WHEEL_COLORS.length]);
+      p.setAttribute('fill', segments[i].mega ? '#ff2d95' : segments[i].label ? '#111' : WHEEL_COLORS[i % WHEEL_COLORS.length]);
       p.setAttribute('stroke', '#fff7d6');
       p.setAttribute('stroke-width', '3');
       rot.append(p);
@@ -141,7 +154,7 @@ export function prizeWheel({ title, segments, labels, targetIndex, subtitle, but
 
     const btn = h('button', { class: 'btn btn-gold btn-huge wheel-go' }, buttonLabel);
     const wrap = h('div', { class: 'wheel-wrap' }, h('div', { class: 'wheel-pointer' }, '▼'), svg);
-    const box = h('div', { class: 'wheel-box' }, h('div', { class: 'wheel-title' }, title), subtitle ? h('div', { class: 'wheel-sub' }, subtitle) : null, wrap, btn);
+    const box = h('div', { class: 'wheel-box' }, h('div', { class: 'rays rays-gold' }), h('div', { class: 'wheel-title' }, gold(title)), subtitle ? h('div', { class: 'wheel-sub' }, subtitle) : null, wrap, btn);
     const back = h('div', { class: 'modal-back wheel-back' }, box);
     document.body.append(back);
 
@@ -178,7 +191,7 @@ export function prizeWheel({ title, segments, labels, targetIndex, subtitle, but
 
 // ---------- daily bonus ----------
 const DAILY = [
-  { v: 100_000, w: 14 }, { v: 250_000, w: 10 }, { v: 150_000, w: 13 }, { v: 500_000, w: 7 },
+  { v: 100_000, w: 14 }, { v: 250_000, w: 10 }, { v: 0, w: 5, label: 'MEGA', mega: true }, { v: 500_000, w: 7 },
   { v: 200_000, w: 12 }, { v: 1_000_000, w: 4 }, { v: 300_000, w: 9 }, { v: 750_000, w: 5 },
   { v: 125_000, w: 13 }, { v: 2_000_000, w: 2 }, { v: 400_000, w: 8 }, { v: 5_000_000, w: 1, label: 'JACKPOT' },
 ];
@@ -204,11 +217,24 @@ export async function claimDaily() {
     title: 'Daily Bonus Wheel',
     subtitle: `Day ${day} in a row ⭐ Prizes ×${day}`,
     segments: DAILY,
-    labels: DAILY.map((s) => (s.label ? '★' + short(s.v) : short(s.v))),
+    labels: DAILY.map((s) => (s.mega ? 'MEGA' : s.label ? '★' + short(s.v) : short(s.v))),
     targetIndex: idx,
   });
-  const base = DAILY[idx].v;
-  const amount = Math.round(base * day * levelMult());
+  let base = DAILY[idx].v;
+  let megaMult = 1;
+  if (DAILY[idx].mega) {
+    // MEGA: a second wheel of multipliers on a nice base prize
+    flash();
+    const MEGA = [{ x: 2, w: 30 }, { x: 3, w: 25 }, { x: 5, w: 18 }, { x: 2, w: 30 }, { x: 10, w: 6 }, { x: 3, w: 25 }, { x: 4, w: 20 }, { x: 25, w: 1, label: 'TOP' }];
+    const tot = MEGA.reduce((a, s) => a + s.w, 0);
+    let y = Math.random() * tot, mi = 0;
+    for (; mi < MEGA.length; mi++) if ((y -= MEGA[mi].w) < 0) break;
+    mi = Math.min(mi, MEGA.length - 1);
+    base = 500_000;
+    await prizeWheel({ title: 'MEGA WHEEL!', subtitle: `500K × the multiplier!`, segments: MEGA, labels: MEGA.map((s) => '×' + s.x), targetIndex: mi, buttonLabel: 'SPIN MEGA!' });
+    megaMult = MEGA[mi].x;
+  }
+  const amount = Math.round(base * megaMult * day * levelMult());
   state.daily.lastDay = today();
   state.daily.streak = day;
   save();
@@ -216,6 +242,7 @@ export async function claimDaily() {
   const content = h('div', { class: 'reward-box' },
     h('div', { class: 'reward-title' }, '🎉 Daily Bonus!'),
     h('div', { class: 'reward-line' }, `Wheel: ${fmt(base)}`),
+    megaMult > 1 ? h('div', { class: 'reward-line' }, `MEGA multiplier: ×${megaMult}`) : null,
     h('div', { class: 'reward-line' }, `Day ${day} streak: ×${day}`),
     state.level > 1 ? h('div', { class: 'reward-line' }, `Level ${state.level} bonus: ×${levelMult().toFixed(1)}`) : null,
     h('div', { class: 'reward-total' }, coinIcon(), ' ', fmt(amount)),
@@ -233,14 +260,15 @@ export async function claimDaily() {
 export const HOURLY_MS = 2 * 60 * 60 * 1000;
 export const hourlyLeft = () => Math.max(0, state.hourly.last + HOURLY_MS - Date.now());
 export const hourlyAmount = () => Math.round(150_000 * levelMult() / 1000) * 1000;
-export function claimHourly(fromEl) {
+export async function claimHourly() {
   if (hourlyLeft() > 0) return false;
-  const amt = hourlyAmount();
+  const amt = Math.round(hourlyAmount() * (0.8 + Math.random() * 0.8) / 1000) * 1000;
   state.hourly.last = Date.now();
+  save();
+  await openChest({ title: 'Treasure Chest!', amount: amt, lines: [`${vipFor(state.level).e} ${vipFor(state.level).name} VIP bonus included`] });
+  state.stats.chests++;
   addCoins(amt);
-  play('coins');
-  flyCoins(fromEl, 14);
-  if (fromEl) sparkleEl(fromEl, 20);
+  flyCoins(null, 16);
   return amt;
 }
 

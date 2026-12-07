@@ -1,5 +1,5 @@
 // Klondike solitaire screen: big cards, tap to move, drag to move, undo, hints.
-import { state, save, addCoins } from './state.js';
+import { state, save, addCoins, track } from './state.js';
 import { h, fmt, modal, toast, backBar, coinIcon } from './ui.js';
 import { play } from './audio.js';
 import { confetti, coinShower, flyCoins, sparkleEl } from './fx.js';
@@ -344,6 +344,7 @@ export function renderSolitaire(main) {
     clearInterval(timer);
     const st = state.stats;
     st.solWon++;
+    track('solWin');
     st.solStreak++;
     st.solBestStreak = Math.max(st.solBestStreak, st.solStreak);
     const secs = Math.round(g.elapsed);
