@@ -4,18 +4,43 @@ import { state } from './state.js';
 let ctx = null;
 let master = null;
 
+// A tiny silent WAV. Playing it through an <audio> element on the first tap moves an
+// iPhone's audio into "playback" mode, so sounds work even with the Ring/Silent switch on silent.
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let primed = false;
+
 export function unlockAudio() {
+  try {
+    // Safari 17+: ask for real "playback" audio, which ignores the silent switch.
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+  } catch (e) {
+    /* ignore */
+  }
+  if (!primed && !navigator.audioSession) {
+    primed = true;
+    try {
+      const a = new Audio(SILENT);
+      a.setAttribute('playsinline', '');
+      a.play().catch(() => (primed = false));
+    } catch (e) {
+      primed = false;
+    }
+  }
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = 0.6;
     master.connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
-['pointerdown', 'touchend', 'keydown'].forEach((e) => addEventListener(e, unlockAudio, { passive: true }));
+['pointerdown', 'touchend', 'click', 'keydown'].forEach((e) => addEventListener(e, unlockAudio, { passive: true, capture: true }));
+// iPhones pause audio when the app goes to the background; wake it up on return.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+});
 
 function tone(freq, start, dur, { type = 'sine', vol = 0.3, slide = 0, attack = 0.005 } = {}) {
   const t = ctx.currentTime + start;
@@ -83,7 +108,12 @@ const SOUNDS = {
 };
 
 export function play(name) {
-  if (!state.settings.sound || !ctx || ctx.state !== 'running') return;
+  if (!state.settings.sound || !ctx) return;
+  if (ctx.state !== 'running') {
+    // still waking up (first tap, or back from the background): play as soon as it's ready
+    ctx.resume().then(() => play(name)).catch(() => {});
+    return;
+  }
   try {
     SOUNDS[name]?.();
   } catch (e) {
