@@ -25,7 +25,7 @@ function fresh() {
     home: { room: 'room_cottage' },
     homeName: '',
     lastBet: {},
-    settings: { sound: true, textSize: 'large', drawThree: false, breakMinutes: 0, autoSpin: true, leftHanded: false },
+    settings: { sound: true, music: true, textSize: 'large', drawThree: false, breakMinutes: 0, autoSpin: true, leftHanded: false },
     daily: { lastDay: null, streak: 0 },
     hourly: { last: 0 },
     jackpot: { grand: 25_000_000 },

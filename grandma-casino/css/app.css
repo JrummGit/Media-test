@@ -864,3 +864,6 @@ body { background: #0d0218; }
 .slots .back-bar .topper-name { line-height: 1.05; text-align: center; }
 .slots .back-bar .topper-name .gold { font-size: 1.02rem; }
 .slots .back-bar .btn-back { padding: 0 12px; }
+.now-playing { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; padding: 10px 14px; border-radius: 16px; background: #0005; border: 2px solid #ffd34d55; font-size: 1rem; }
+.now-playing b { color: #ffd34d; }
+.now-playing .btn { min-height: 48px; padding: 0 16px; font-size: 1rem; }

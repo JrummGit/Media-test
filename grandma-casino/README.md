@@ -27,6 +27,8 @@ All machines have win lines that light up, near-miss "tease" reels, Big / Huge /
 
 **Progress & rewards.** Levels and XP with level-up celebrations, plus VIP tiers (Bronze → Silver → Gold → Platinum → Diamond → Royal) shown next to her level. A daily bonus wheel with a 7-day streak multiplier and a rare MEGA slice that opens a second, bigger wheel. A treasure chest that fills with coins every 2 hours. Coins for every solitaire win.
 
+**Casino music.** Six original background tunes (lounge jazz, disco, big-band brass, bossa nova, a boogie shuffle and a ballroom slow dance) rotate every couple of minutes. They're played live by a little synthesizer band in the app, so there are no music files. The music dips during big wins so the fanfare shines. She can turn it off or skip to the next song in her profile; you can also turn it off in the Family Corner.
+
 **The sparkle.** Chasing marquee light bulbs, shiny gold lettering, light rays, floating theme decorations and screen flashes and shakes on big wins. Each slot machine is a lit-up gold cabinet with a name sign.
 - **Grand Jackpot:** a growing jackpot ticks up on the lobby's marquee sign. Every spin adds to it.
 - **Mystery Jackpot:** any spin can surprise her with a coin-pick game for the MINI, MINOR, MAJOR or GRAND jackpot.

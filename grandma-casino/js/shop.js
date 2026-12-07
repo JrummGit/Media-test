@@ -2,6 +2,7 @@
 import { state, save, spend, owns, grant, xpToNext } from './state.js';
 import { h, fmt, short, go, modal, toast, avatarEl, coinIcon } from './ui.js';
 import { play } from './audio.js';
+import { setMusic, nextSong, currentSong, onSongChange, refreshMusic } from './music.js';
 import { sparkleEl, confetti, emojiBurst } from './fx.js';
 import { CATALOG, SHOP_TABS, HOME_SLOTS, item } from './catalog.js';
 import { family } from './family.js';
@@ -180,6 +181,8 @@ async function pickFor(s, owned, main) {
 
 // ---------- Profile ----------
 export function renderProfile(main) {
+  const nowName = h('b', {}, currentSong());
+  onSongChange((n) => { nowName.textContent = n; });
   const st = state.stats;
   const nameShown = state.name || family.grandmaName || 'Player';
   const wrap = h('div', { class: 'profile' },
@@ -198,7 +201,13 @@ export function renderProfile(main) {
       h('div', { class: 'seg' }, [['large', 'Large'], ['xlarge', 'Bigger'], ['huge', 'Biggest']].map(([v, t]) => h('button', { class: state.settings.textSize === v ? 'on' : '', onclick: () => { state.settings.textSize = v; save(); document.documentElement.dataset.text = v; main.innerHTML = ''; renderProfile(main); } }, t)))),
     h('div', { class: 'prof-set' },
       h('div', { class: 'set-label' }, 'Sound'),
-      h('div', { class: 'seg' }, [[true, '🔊 On'], [false, '🔇 Off']].map(([v, t]) => h('button', { class: state.settings.sound === v ? 'on' : '', onclick: () => { state.settings.sound = v; save(); main.innerHTML = ''; renderProfile(main); play('tap'); } }, t)))),
+      h('div', { class: 'seg' }, [[true, '🔊 On'], [false, '🔇 Off']].map(([v, t]) => h('button', { class: state.settings.sound === v ? 'on' : '', onclick: () => { state.settings.sound = v; save(); refreshMusic(); main.innerHTML = ''; renderProfile(main); play('tap'); } }, t)))),
+    h('div', { class: 'prof-set' },
+      h('div', { class: 'set-label' }, 'Music'),
+      h('div', { class: 'seg' }, [[true, '🎵 On'], [false, '🔇 Off']].map(([v, t]) => h('button', { class: state.settings.music === v ? 'on' : '', onclick: () => { setMusic(v); main.innerHTML = ''; renderProfile(main); play('tap'); } }, t)))),
+    state.settings.music ? h('div', { class: 'now-playing' },
+      h('span', {}, '🎶 Now playing: ', nowName),
+      h('button', { class: 'btn btn-plain', onclick: () => { play('tap'); nextSong(); } }, 'Next song ⏭')) : null,
     h('div', { class: 'footer-note' }, 'Lucky Palace is just for fun. There is nothing to buy with real money — ever. 💛'),
     h('button', { class: 'family-link', onclick: () => go('#/family') }, '🔒 Family Corner'));
   main.append(wrap);

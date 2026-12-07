@@ -1,5 +1,6 @@
 // Family features: messages & gifts (from family.json) and the PIN-protected Family Corner.
 import { state, save, addCoins, today, resetAll, exportCode, importCode, BETS } from './state.js';
+import { refreshMusic } from './music.js';
 import { h, fmt, short, modal, toast, go, backBar, coinIcon } from './ui.js';
 import { play } from './audio.js';
 import { confetti, coinShower, flyCoins } from './fx.js';
@@ -189,7 +190,7 @@ function dashboard(main) {
   // Settings
   const name = h('input', { class: 'fam-input', value: state.name || '', placeholder: family.grandmaName || 'Her name' });
   const sel = (label, key, opts) => h('label', { class: 'fam-set' }, h('span', {}, label),
-    h('select', { class: 'fam-input', onchange: (e) => { state.settings[key] = JSON.parse(e.target.value); save(); applyTextSize(); toast('Saved'); } },
+    h('select', { class: 'fam-input', onchange: (e) => { state.settings[key] = JSON.parse(e.target.value); save(); applyTextSize(); refreshMusic(); toast('Saved'); } },
       opts.map(([v, t]) => h('option', { value: JSON.stringify(v), selected: state.settings[key] === v ? true : null }, t))));
   wrap.append(h('div', { class: 'fam-card' },
     h('h3', {}, 'Settings'),
@@ -198,7 +199,8 @@ function dashboard(main) {
     sel('Text size', 'textSize', [['large', 'Large'], ['xlarge', 'Extra large'], ['huge', 'Huge']]),
     sel('Auto-spin button', 'autoSpin', [[true, 'Show'], [false, 'Hide']]),
     sel('Gentle break reminder', 'breakMinutes', [[0, 'Off'], [45, 'After 45 minutes'], [60, 'After 1 hour'], [90, 'After 1½ hours'], [120, 'After 2 hours']]),
-    sel('Sound', 'sound', [[true, 'On'], [false, 'Off']]),
+    sel('Sound effects', 'sound', [[true, 'On'], [false, 'Off']]),
+    sel('Background music', 'music', [[true, 'On'], [false, 'Off']]),
   ));
 
   // Messages how-to

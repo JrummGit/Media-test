@@ -3,6 +3,13 @@ import { state } from './state.js';
 
 let ctx = null;
 let master = null;
+let musicBus = null;
+const readyFns = [];
+/** Run fn(ctx, musicBus) once audio is ready (after her first tap). */
+export function onAudioReady(fn) {
+  if (ctx) fn(ctx, musicBus);
+  else readyFns.push(fn);
+}
 
 // A tiny silent WAV. Playing it through an <audio> element on the first tap moves an
 // iPhone's audio into "playback" mode, so sounds work even with the Ring/Silent switch on silent.
@@ -30,9 +37,18 @@ export function unlockAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    // everything runs through a gentle compressor so it can be loud without crackling
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.ratio.value = 4;
+    comp.connect(ctx.destination);
     master = ctx.createGain();
-    master.gain.value = 0.6;
-    master.connect(ctx.destination);
+    master.gain.value = 1.0;
+    master.connect(comp);
+    musicBus = ctx.createGain();
+    musicBus.gain.value = 0;
+    musicBus.connect(comp);
+    for (const fn of readyFns) fn(ctx, musicBus);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
@@ -107,6 +123,11 @@ const SOUNDS = {
   pop() { tone(500, 0, 0.12, { type: 'sine', vol: 0.25, slide: 500 }); },
 };
 
+// Big moments briefly turn the music down so the fanfare shines.
+const DUCK = { bigWin: 4, feature: 2.5, levelUp: 2.5, win: 1.2 };
+const duckFns = [];
+export const onDuck = (fn) => duckFns.push(fn);
+
 export function play(name) {
   if (!state.settings.sound || !ctx) return;
   if (ctx.state !== 'running') {
@@ -114,6 +135,7 @@ export function play(name) {
     ctx.resume().then(() => play(name)).catch(() => {});
     return;
   }
+  if (DUCK[name]) duckFns.forEach((fn) => fn(DUCK[name]));
   try {
     SOUNDS[name]?.();
   } catch (e) {

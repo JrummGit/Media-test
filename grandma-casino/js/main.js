@@ -2,6 +2,7 @@
 import { state, save } from './state.js';
 import { h, route, renderRoute, renderHeader, go, modal } from './ui.js';
 import { play } from './audio.js';
+import './music.js';
 import { renderLobby, renderMail } from './lobby.js';
 import { renderSlots } from './slots/view.js';
 import { renderSolitaire } from './solitaire.js';
