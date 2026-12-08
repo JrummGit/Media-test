@@ -98,6 +98,7 @@ Commit it. If the app is on Vercel it redeploys by itself, and she sees the enve
 1. **Deploy it** as its own Vercel project (it's a plain static site, no build step):
    - Vercel → Add New → Project → import this repository.
    - **Root Directory:** `grandma-casino`. **Framework Preset:** Other. Leave the build command empty.
+   - If the app lives on a branch that isn't the repository's default, the folder won't show up during import. Import anyway, then in Settings set the Root Directory, push any commit to the app's branch (Vercel deploys it), and set Settings → Environments → Production → Branch to that branch.
    - Deploy, and you'll get a link like `https://lucky-palace-xxxx.vercel.app`.
 2. **On her iPhone,** open the link in **Safari**, tap the **Share** button, then **Add to Home Screen**. It gets its own "Lucky Palace" icon and opens full-screen like a real app.
 3. Open it once from the home-screen icon while online. After that it works even with poor Wi-Fi.
