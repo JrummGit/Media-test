@@ -9,13 +9,16 @@ import { renderSolitaire } from './solitaire.js';
 import { renderShop, renderHome, renderProfile } from './shop.js';
 import { renderFamily, loadFamily, unreadMessages, applyTextSize } from './family.js';
 import { renderMissions } from './missions.js';
+import { renderWords } from './words.js';
+import { startBaci, meetBaci } from './baci.js';
+import { grant, owns } from './state.js';
 
 applyTextSize();
 document.body.prepend(Object.assign(document.createElement('div'), { id: 'bg' }));
 renderHeader();
 
 const nav = document.getElementById('nav');
-[['#/lobby', '🎰', 'Casino'], ['#/solitaire', '🃏', 'Solitaire'], ['#/home', '🏡', 'My Home'], ['#/shop', '🛍️', 'Shop']].forEach(([href, e, t]) =>
+[['#/lobby', '🎰', 'Casino'], ['#/solitaire', '🃏', 'Solitaire'], ['#/words', '🔤', 'Words'], ['#/home', '🏡', 'Home'], ['#/shop', '🛍️', 'Shop']].forEach(([href, e, t]) =>
   nav.append(h('button', { class: 'nav-btn', 'data-href': href, onclick: () => { play('tap'); go(href); } }, h('span', { class: 'nav-e' }, e), h('span', { class: 'nav-t' }, t))));
 
 route(/^#\/lobby$/, renderLobby);
@@ -28,9 +31,18 @@ route(/^#\/profile$/, renderProfile);
 route(/^#\/mail$/, renderMail);
 route(/^#\/family$/, renderFamily);
 route(/^#\/missions$/, renderMissions);
+route(/^#\/words$/, renderWords);
 document.addEventListener('equip', renderHeader);
 
 renderRoute();
+
+// Baci the dog is everyone's friend: her picture is free to use.
+if (!owns('av_baci')) {
+  grant('av_baci');
+  save();
+}
+if (!state.baciMet) setTimeout(meetBaci, 1200);
+else startBaci();
 
 // Ask the browser to keep her saved progress for good (not clear it to save space).
 try {

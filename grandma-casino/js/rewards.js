@@ -23,6 +23,7 @@ export function awardXP(n) {
 
 async function levelUp(L) {
   const reward = levelReward(L);
+  setTimeout(() => track('levelUp', { level: L }), 0);
   addCoins(reward);
   play('levelUp');
   confetti(160);

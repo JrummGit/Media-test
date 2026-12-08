@@ -25,6 +25,10 @@ All machines have win lines that light up, near-miss "tease" reels, Big / Huge /
 
 **Klondike Solitaire.** Tap a card to move it to the best spot, or drag it. Unlimited Undo, Hint (glows the card and where it goes), Draw 1 or Draw 3, "Finish for me!" auto-complete, and a card-cascade win celebration. Her game is saved if she leaves partway through.
 
+**Word Search.** 13 themed puzzles (Las Vegas, Grandma's Kitchen, Christmas, Birds, Card Games, Pets and more) at Easy, Medium and Hard. Tap the first letter and then the last, or slide a finger across. A Hint button makes a word's first letter glow, and solving a puzzle pays coins and XP. Add or change word lists in `js/words-rules.js`.
+
+**Baci.** The family dog is a character in the game. Baci says hello the first time each day, cheers on big wins, bonus games, level-ups and solved puzzles, offers encouragement after a run of quiet spins, and drops in with a little love every few minutes of play. Tap Baci for a happy woof. Baci's picture is also a free profile picture. Pop-ups can be turned off in her profile or the Family Corner. The pictures are in `img/`.
+
 **Progress & rewards.** Levels and XP with level-up celebrations, plus VIP tiers (Bronze → Silver → Gold → Platinum → Diamond → Royal) shown next to her level. A daily bonus wheel with a 7-day streak multiplier and a rare MEGA slice that opens a second, bigger wheel. A treasure chest that fills with coins every 2 hours. Coins for every solitaire win.
 
 **Casino music.** Six original background tunes (lounge jazz, disco, big-band brass, bossa nova, a boogie shuffle and a ballroom slow dance) rotate every couple of minutes. They're played live by a little synthesizer band in the app, so there are no music files. The music dips during big wins so the fanfare shines. She can turn it off or skip to the next song in her profile; you can also turn it off in the Family Corner.

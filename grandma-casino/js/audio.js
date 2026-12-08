@@ -120,6 +120,14 @@ const SOUNDS = {
   bad() { tone(200, 0, 0.15, { type: 'triangle', vol: 0.15, slide: -60 }); },
   lock() { tone(N(79), 0, 0.12, { type: 'square', vol: 0.08 }); tone(N(91), 0.05, 0.25, { type: 'triangle', vol: 0.15 }); },
   mail() { [79, 84, 88].forEach((n, i) => tone(N(n), i * 0.15, 0.4, { type: 'sine', vol: 0.25 })); },
+  woof() {
+    // a friendly little two-part bark
+    [0, 0.22].forEach((t, i) => {
+      tone(i ? 520 : 460, t, 0.13, { type: 'sawtooth', vol: 0.12, slide: -220, attack: 0.01 });
+      tone(i ? 260 : 230, t, 0.13, { type: 'triangle', vol: 0.2, slide: -90, attack: 0.01 });
+      noise(t, 0.08, 0.12, 900);
+    });
+  },
   pop() { tone(500, 0, 0.12, { type: 'sine', vol: 0.25, slide: 500 }); },
 };
 

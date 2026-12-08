@@ -34,7 +34,7 @@ export const coinIcon = () => h('span', { class: 'coin-ico', 'aria-hidden': 'tru
 export function avatarEl(size = 56, avatarId = state.avatar, frameId = state.frame) {
   const av = item(avatarId) || item('av_rose');
   const fr = item(frameId) || item('fr_none');
-  return h('div', { class: 'avatar', style: `width:${size}px;height:${size}px;${fr.css}` }, h('div', { class: 'avatar-in', style: `font-size:${size * 0.55}px` }, av.e));
+  return h('div', { class: 'avatar', style: `width:${size}px;height:${size}px;${fr.css}` }, av.img ? h('img', { class: 'avatar-img', src: av.img, alt: av.name }) : h('div', { class: 'avatar-in', style: `font-size:${size * 0.55}px` }, av.e));
 }
 
 // ---------- header ----------

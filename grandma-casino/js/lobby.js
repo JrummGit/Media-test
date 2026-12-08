@@ -9,6 +9,7 @@ import { flyCoins } from './fx.js';
 import { bulbs, gold, rays, chestSVG } from './glitz.js';
 import { ensureMissions, missionsReady, missionsDone } from './missions.js';
 import { solReward } from './solitaire.js';
+import { wordReward } from './words.js';
 
 function greeting() {
   const hr = new Date().getHours();
@@ -134,6 +135,14 @@ export function renderLobby(main) {
       h('div', {}, h('div', { class: 'tile-name' }, 'Klondike Solitaire'), h('div', { class: 'tile-sub' }, `Win ${short(solReward())} coins a game!`)));
     bulbs(sol, { x: 12, y: 4, inset: 5 });
     wrap.append(sol);
+
+    wrap.append(h('h2', { class: 'section' }, gold('WORD GAMES')));
+    const ws = h('button', { class: 'sol-tile word-tile', onclick: () => { play('tap'); go('#/words'); } },
+      h('div', { class: 'tile-sheen' }),
+      h('div', { class: 'word-tile-grid' }, ...'LUCKYWORD'.split('').map((ch, i) => h('span', { class: [0, 4, 8].includes(i) ? 'hl' : '' }, ch))),
+      h('div', {}, h('div', { class: 'tile-name' }, 'Word Search'), h('div', { class: 'tile-sub' }, `Find the hidden words! Win ${short(wordReward())}+`)));
+    bulbs(ws, { x: 12, y: 4, inset: 5 });
+    wrap.append(ws);
 
     if (family.messages.length) {
       wrap.append(h('button', { class: 'mailbox-link', onclick: () => go('#/mail') }, `💌 Family Mailbox (${family.messages.length})`));

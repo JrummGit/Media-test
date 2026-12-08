@@ -175,6 +175,7 @@ function dashboard(main) {
       stat('Bonus games', fmt(st.features)),
       stat('Jackpots', fmt(st.jackpots)),
       stat('Solitaire wins', `${st.solWon} of ${st.solPlayed}`),
+      stat('Word Search solved', `${st.wordWon || 0} of ${st.wordPlayed || 0}`),
       stat('Best solitaire', st.solBestSeconds ? `${Math.floor(st.solBestSeconds / 60)}:${String(st.solBestSeconds % 60).padStart(2, '0')}` : '—'),
       stat('Daily streak', `${state.daily.streak} day${state.daily.streak === 1 ? '' : 's'}`),
       stat('Shop treasures', state.owned.length - 5),
@@ -213,6 +214,7 @@ function dashboard(main) {
     sel('Gentle break reminder', 'breakMinutes', [[0, 'Off'], [45, 'After 45 minutes'], [60, 'After 1 hour'], [90, 'After 1½ hours'], [120, 'After 2 hours']]),
     sel('Sound effects', 'sound', [[true, 'On'], [false, 'Off']]),
     sel('Background music', 'music', [[true, 'On'], [false, 'Off']]),
+    sel('Baci pop-ups', 'baci', [[true, 'On'], [false, 'Off']]),
   ));
 
   // Messages how-to

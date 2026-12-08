@@ -31,6 +31,7 @@ function preview(it) {
   if (it.cat === 'cardback') return h('div', { class: 'prev-card', style: it.css });
   if (it.cat === 'felt') return h('div', { class: 'prev-felt', style: `background:${it.css}` }, h('span', {}, 'A♠'));
   if (it.slot === 'room') return h('div', { class: 'prev-room', style: `background:${it.wall}` }, h('span', {}, it.e));
+  if (it.img) return h('div', { class: 'prev-emoji' }, h('img', { class: 'prev-img', src: it.img, alt: it.name }));
   return h('div', { class: 'prev-emoji' }, it.e);
 }
 
@@ -205,6 +206,9 @@ export function renderProfile(main) {
     h('div', { class: 'prof-set' },
       h('div', { class: 'set-label' }, 'Music'),
       h('div', { class: 'seg' }, [[true, '🎵 On'], [false, '🔇 Off']].map(([v, t]) => h('button', { class: state.settings.music === v ? 'on' : '', onclick: () => { setMusic(v); main.innerHTML = ''; renderProfile(main); play('tap'); } }, t)))),
+    h('div', { class: 'prof-set' },
+      h('div', { class: 'set-label' }, 'Visits from Baci 🐶'),
+      h('div', { class: 'seg' }, [[true, '🐾 On'], [false, 'Off']].map(([v, t]) => h('button', { class: state.settings.baci === v ? 'on' : '', onclick: () => { state.settings.baci = v; save(); main.innerHTML = ''; renderProfile(main); play(v ? 'woof' : 'tap'); } }, t)))),
     state.settings.music ? h('div', { class: 'now-playing' },
       h('span', {}, '🎶 Now playing: ', nowName),
       h('button', { class: 'btn btn-plain', onclick: () => { play('tap'); nextSong(); } }, 'Next song ⏭')) : null,

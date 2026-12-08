@@ -9,6 +9,7 @@ const H = (slot, id, e, name, price, level = 1, extra = {}) => ({ id: `${slot}_$
 export const CATALOG = [
   // Profile pictures
   A('rose', '🌹', 'Rose', 0),
+  { ...A('baci', '🐶', 'Baci', 0), img: 'img/baci-face.jpg' },
   A('kitty', '🐱', 'Kitty', 250_000),
   A('puppy', '🐶', 'Puppy', 250_000),
   A('sunflower', '🌻', 'Sunflower', 400_000),

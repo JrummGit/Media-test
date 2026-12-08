@@ -12,6 +12,7 @@ const POOL = [
   { type: 'winCoins', e: '💰', goals: [20, 50, 100], text: (g) => `Win ${short(g * baseBet())} coins on the slots` },
   { type: 'bigWin', e: '🤩', goals: [1, 2], text: (g) => `Get ${g} BIG WIN${g > 1 ? 's' : ''} or better` },
   { type: 'solWin', e: '🃏', goals: [1, 2], text: (g) => `Win ${g} game${g > 1 ? 's' : ''} of Solitaire` },
+  { type: 'wordWin', e: '🔤', goals: [1, 2], text: (g) => `Solve ${g} Word Search puzzle${g > 1 ? 's' : ''}` },
   { type: 'machines', e: '🎡', goals: [2, 3], text: (g) => `Play ${g} different slot machines` },
   { type: 'bet', e: '🪙', goals: [50, 100, 200], text: (g) => `Bet a total of ${short(g * baseBet())} coins` },
 ];
@@ -67,6 +68,7 @@ onTrack((type, data) => {
     if (type === 'feature' && m.type === 'feature') m.progress++;
     if (type === 'bigWin' && m.type === 'bigWin') m.progress++;
     if (type === 'solWin' && m.type === 'solWin') m.progress++;
+    if (type === 'wordWin' && m.type === 'wordWin') m.progress++;
     if (m.progress !== before) {
       changed = true;
       m.progress = Math.min(m.goal, m.progress);
