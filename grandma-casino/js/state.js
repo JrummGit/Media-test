@@ -42,6 +42,7 @@ function fresh() {
     wordSave: null,
     art: { progress: {}, done: [] },
     localMail: [],
+    voiceBox: [],
     beauty: { owned: [], vanity: 'cozy', vanities: ['cozy'], buys: 0, sets: [] },
     baciDay: null,
   };

@@ -5,7 +5,7 @@
   "dailyFamily": [
     { "name": "Shell", "calls": "Mom" },
     { "name": "Jeff", "calls": "Mom" },
-    { "name": "Jordan", "calls": "Grandma" },
+    { "name": "Jordan", "calls": "Grandma", "voices": ["voice/jordan-1.m4a"] },
     { "name": "Lex", "calls": "Grandma" },
     { "name": "Rachel", "calls": "Grandma" },
     { "name": "Lori", "calls": "Mom" },

@@ -1234,3 +1234,12 @@ body.in-game .baci-pop { opacity: .97; }
 .art-bar .sol-btn { min-height: 48px; flex-direction: row; gap: 6px; font-size: 1rem; }
 .art-bar .sol-btn .i { font-size: 1.3rem; }
 .art-room-title { font-size: 1.25rem; text-align: left; }
+
+/* ===================== VOICE MESSAGE LIBRARY ===================== */
+.vm-link { background: linear-gradient(#ff8fc1, #d9367f); border-color: #ffd1ea; color: #fff; }
+.vl .back-bar { padding-left: 0; padding-right: 0; }
+.vl-intro { font-size: 1.08rem; font-weight: 700; color: #ffe8a3; margin: 0 2px 12px; }
+.vl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.vl-chip { min-height: 48px; padding: 0 18px; border-radius: 24px; background: #ffffff1a; border: 2px solid #ffffff44; font-weight: 900; font-size: 1.05rem; }
+.vl-chip.on { background: linear-gradient(#fff3a0, #ffc21a); color: #3a1d00; border-color: #fff8; }
+.vl-card .vm-btn { margin-top: 10px; }

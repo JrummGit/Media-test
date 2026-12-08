@@ -56,6 +56,7 @@ The machines are tuned to pay back a little more than she bets (about 105–108%
   1. **On her phone:** Family Corner → 🎙️ Record a voice message. Pick who it's from, record (up to 2 minutes) or choose a Voice Memo file, listen back, and tap "Put it in her mailbox now". These recordings live only on her phone and aren't part of the backup code.
   2. **From anywhere:** record a Voice Memo (or use the Download button in the recorder), put the file in a `voice/` folder next to `index.html`, and add `"audio": "voice/your-file.m4a"` to a message in `family.json`.
   3. **With the daily notes:** give someone in `dailyFamily` a list of clips, like `"voices": ["voice/joey-1.m4a", "voice/joey-2.m4a"]`, and their daily notes take turns using them.
+- **Voice Messages library:** every voice message she receives is saved for good, even after the letter itself leaves the mailbox. "🎙️ Listen to all voice messages" (in the lobby and at the top of the mailbox) lists them newest first, with a button for each person so she can pick, say, all of Joey's. The same recording is only listed once.
 - **Family Corner:** tap her picture (top left), then 🔒 Family Corner at the bottom. The PIN is set in `family.json` (default `1234`). It shows when she last played, minutes played per day for the last 14 days, her level, biggest win, favorite machine, solitaire record and more. From there you can also give coins, change her name, text size (up to "Huge"), sound and auto-spin, turn on a gentle break reminder, back up or restore her progress, or erase everything.
 
 ## Her progress

@@ -5,7 +5,7 @@ import { play } from './audio.js';
 import { MACHINES } from './slots/machines.js';
 import { dailyReady, claimDaily, streakDay, hourlyLeft, claimHourly } from './rewards.js';
 import { family, unreadMessages, openMessage, refreshMessages } from './family.js';
-import { voiceButton } from './voice.js';
+import { voiceButton, stopVoice } from './voice.js';
 import { flyCoins } from './fx.js';
 import { bulbs, gold, rays, chestSVG } from './glitz.js';
 import { ensureMissions, missionsReady, missionsDone } from './missions.js';
@@ -160,6 +160,7 @@ export function renderLobby(main) {
     if (family.messages.length) {
       wrap.append(h('button', { class: 'mailbox-link', onclick: () => go('#/mail') }, `💌 Family Mailbox (${family.messages.length})`));
     }
+    if (state.voiceBox?.length) wrap.append(voiceLibraryLink());
     wrap.append(h('div', { class: 'footer-note' }, 'Just for fun — no real money, ever. 💛'));
   }
 
@@ -180,6 +181,7 @@ function featureName(m) {
 
 export function renderMail(main) {
   const wrap = h('div', { class: 'mail-list' }, h('h1', { class: 'greet' }, '💌 Family Mailbox'));
+  if (state.voiceBox?.length) wrap.append(voiceLibraryLink());
   const list = [...family.messages].reverse();
   if (!list.length) wrap.append(h('p', { class: 'empty' }, 'No messages yet.'));
   for (const m of list) {
@@ -205,7 +207,11 @@ export function renderMail(main) {
   }
   save();
   main.append(wrap);
+  return () => stopVoice();
 }
+
+const voiceLibraryLink = () => h('button', { class: 'mailbox-link vm-link', onclick: () => { play('tap'); go('#/voices'); } },
+  state.voiceBox.length === 1 ? '🎙️ Listen to your voice message again' : `🎙️ Listen to all ${state.voiceBox.length} voice messages`);
 
 export const niceDate = (d) => {
   const dt = new Date(d + 'T12:00:00');

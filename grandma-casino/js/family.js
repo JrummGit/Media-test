@@ -14,6 +14,25 @@ export const family = { grandmaName: '', pin: '1234', messages: [], fileMessages
 export function refreshMessages() {
   const daily = family.dailyOn ? dailyNotes(family.senders) : [];
   family.messages = [...family.fileMessages, ...daily, ...(state.localMail || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  archiveVoices();
+}
+
+/** Keep every voice message she has received, forever, so she can listen again in the Voice Messages library.
+ *  The same recording is only kept once, under the first day it arrived. */
+function archiveVoices() {
+  state.voiceBox ??= [];
+  const local = new Set((state.localMail || []).map((m) => 'idb:' + m.id));
+  const before = state.voiceBox.length;
+  // a recording deleted in the Family Corner leaves the library too
+  state.voiceBox = state.voiceBox.filter((v) => !v.audio.startsWith('idb:') || local.has(v.audio));
+  let changed = state.voiceBox.length !== before;
+  const t = today();
+  for (const m of family.messages) {
+    if (!m.audio || (m.date && m.date > t) || state.voiceBox.some((v) => v.audio === m.audio)) continue;
+    state.voiceBox.push({ audio: m.audio, from: m.from, date: m.date || t, text: m.text });
+    changed = true;
+  }
+  if (changed) save();
 }
 refreshMessages();
 
