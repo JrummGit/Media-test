@@ -9,9 +9,9 @@ export const DEFAULT_SENDERS = [
   { name: 'Jeff', calls: 'Mom' },
   { name: 'Jordan', calls: 'Grandma' },
   { name: 'Lex', calls: 'Grandma' },
-  { name: 'Rachel', calls: 'Mom' },
+  { name: 'Rachel', calls: 'Grandma' },
   { name: 'Lori', calls: 'Mom' },
-  { name: 'Joey', calls: 'Great-Grandma' },
+  { name: 'Joey', calls: 'Gigi' },
 ];
 
 // {n} becomes what that person calls her.
