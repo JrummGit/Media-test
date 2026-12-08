@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION when files change so phones pick up the update.
-const VERSION = 'lp-11';
+const VERSION = 'lp-12';
 const FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'js/main.js', 'js/state.js', 'js/ui.js', 'js/audio.js', 'js/fx.js', 'js/rewards.js', 'js/catalog.js', 'js/lobby.js',

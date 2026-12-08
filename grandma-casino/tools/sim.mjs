@@ -1,21 +1,22 @@
 // Run: node grandma-casino/tools/sim.mjs [spins]
 // Prints how much each machine pays back on average (including Mystery Jackpot and Lucky Meter) and how often features hit.
 import { MACHINES } from '../js/slots/machines.js';
-import { spin, wheelSpin } from '../js/slots/engine.js';
-import { resolveFeatureTotal } from '../js/slots/features.js';
+import { wheelSpin } from '../js/slots/engine.js';
+import { resolveFeatureTotal, playSpin } from '../js/slots/features.js';
 import { MYSTERY_CHANCE, mysterySequence, mysteryValue, METER_SPINS, METER_SEGMENTS } from '../js/slots/extras.js';
 
 const N = Number(process.argv[2] || 300000);
+const only = process.argv[3];
 const bet = 10000;
-for (const m of MACHINES) {
+for (const m of MACHINES.filter((x) => !only || only.split(',').includes(x.id))) {
   let paid = 0, base = 0, feat = 0, featHits = 0, hits = 0, big = 0, extra = 0;
   for (let i = 0; i < N; i++) {
-    const s = spin(m, bet);
-    base += s.total;
-    let win = s.total;
-    if (Object.keys(s.triggers).length) {
+    const p = playSpin(m, bet);
+    base += p.total;
+    let win = p.total;
+    if (p.trig) {
       featHits++;
-      const f = resolveFeatureTotal(m, bet, s);
+      const f = resolveFeatureTotal(m, bet, p.trig);
       feat += f;
       win += f;
     }

@@ -10,21 +10,22 @@ It's a separate project from the Press Play Media storefront, and it contains no
 
 ## What's inside
 
-**Eleven slot machines.** New ones unlock as she levels up:
+**Twelve slot machines.** New ones unlock as she levels up. Each has its own cabinet, colors and lettering (a wood-plank saloon, a black neon lounge, a checkerboard diner, a boardwalk with a striped awning, an underwater lagoon, a candy-cane sweet shop, a night sky with a moving aurora, a garden lattice, a mahogany-and-brass explorer's desk), and the higher machines bring new ways to play so it never feels the same:
 
-| Machine | Unlocks | Special feature |
+| Machine | Unlocks | What makes it different |
 |---|---|---|
 | Lucky 7s Classic | Level 1 | 3-reel Vegas classic, 2X/3X multiplier wilds, Lucky Wheel bonus |
 | Diamond Deluxe | Level 1 | Whole-reel stacked wilds, free spins where every win pays ×3 |
 | Golden Horseshoe | Level 3 | Hold & Spin coins with MINI / MINOR / MAJOR / GRAND jackpots |
 | Vegas Nights | Level 5 | 243 ways to win, free spins with 2X/3X/5X wilds that multiply together |
 | Cherry Jubilee | Level 8 | Fruit classic, Prize Pick bonus (pick gifts until COLLECT) |
+| **Garden State Boardwalk** | Level 10 | New Jersey! Jersey tomatoes, blue crabs, boardwalk pizza, salt-water taffy and a Ferris wheel wild. 3+ tickets start a **Skee-Ball** bonus: she rolls 3 to 5 balls up the lane and the little holes at the top pay the most |
 | Royal Fortune | Level 12 | Crown wilds expand to fill the reel and stay put during free spins |
-| Pearl Lagoon | Level 15 | Under-the-sea Hold & Spin with MINI / MINOR / MAJOR / GRAND jackpots |
-| Sweet Shoppe | Level 20 | Candy-store classic with the Sweet Pick bonus |
-| Northern Lights | Level 25 | 243 ways to win, free spins with 2X/3X/5X wilds |
-| Garden Party | Level 30 | Stacked butterfly wilds, free spins where every win pays ×3 |
-| Around the World | Level 40 | The grand finale: globe wilds expand to fill the reel, 3 planes spin the World Wheel |
+| Pearl Lagoon | Level 15 | **Walking wilds:** sea-turtle wilds swim one reel left and give a free respin until they swim off, plus Hold & Spin jackpots |
+| Sweet Shoppe | Level 20 | **Tumbling reels:** winning candies pop and new ones drop in, and each tumble raises the multiplier ×2, ×3, ×5, ×8. Sweet Pick bonus |
+| Northern Lights | Level 25 | 243 ways to win. **Climbing multiplier** free spins: starts at ×1 and goes up after every win, all the way to ×10 |
+| Garden Party | Level 30 | **Mystery buds:** sprouts land, then all bloom into the same flower or a wild. Free spins have extra buds and pay ×2 |
+| Around the World | Level 40 | The grand finale: globe wilds expand to fill the reel; 3 planes start **World Trip**, a board game where she rolls the dice and flies city to city collecting prizes and multipliers, with Monte Carlo as the jackpot |
 
 **Leveling pace.** Each spin earns 8 to 28 XP depending on the bet size, so big bets help a little but can't race through the levels. If she plays a few hundred spins a day, she reaches Level 12 in a few days, Level 30 in about a month and Level 40 in about two and a half months. Bigger bets unlock along the way: up to 2.5M by Level 12, 5M at Level 20 and 10M at Level 30.
 
@@ -49,13 +50,13 @@ All machines have win lines that light up, near-miss "tease" reels, Big / Huge /
 
 **Casino music.** Six original background tunes (lounge jazz, disco, big-band brass, bossa nova, a boogie shuffle and a ballroom slow dance) rotate every couple of minutes. They're played live by a little synthesizer band in the app, so there are no music files. The music dips during big wins so the fanfare shines. She can turn it off or skip to the next song in her profile; you can also turn it off in the Family Corner.
 
-**The sparkle.** Chasing marquee light bulbs, shiny gold lettering, light rays, floating theme decorations and screen flashes and shakes on big wins. Each slot machine is a lit-up gold cabinet with a name sign.
+**The sparkle.** Chasing marquee light bulbs, shiny gold lettering, light rays, floating theme decorations and screen flashes and shakes on big wins. Each slot machine has its own themed cabinet and name sign.
 - **Grand Jackpot:** a growing jackpot ticks up on the lobby's marquee sign. Every spin adds to it.
 - **Mystery Jackpot:** any spin can surprise her with a coin-pick game for the MINI, MINOR, MAJOR or GRAND jackpot.
 - **Lucky Meter:** fills a bit with every spin. When it's full, she spins the Lucky Bonus wheel.
 - **Daily Missions:** three new goals every day (spin 60 times, win a bonus game, win at solitaire…). Each one opens a treasure chest, and finishing all three opens the Master Chest.
 
-The machines are tuned to pay back a little more than she bets (about 105–108% including the jackpots and meter, checked with `tools/sim.mjs`). She'll see her balance creep up, and there's always the free refill if she ever runs low.
+The machines are tuned to pay back a little more than she bets (about 103–110% including the jackpots and meter, checked with `tools/sim.mjs`). She'll see her balance creep up, and there's always the free refill if she ever runs low.
 
 **Shop & My Home.** She can spend her coins on 16 profile pictures, 7 frames, 7 card backs and 6 table colors. She can also decorate her home base with 50+ items: five house upgrades from a Cozy Cottage to a Royal Palace, window views, pets that talk when tapped, furniture, music, lights, and cars, a yacht and a helicopter for the driveway.
 
@@ -112,7 +113,7 @@ python3 -m http.server 8765    # then open http://localhost:8765
 
 ## Tools
 
-- `node grandma-casino/tools/sim.mjs` plays 300,000 simulated spins per machine and prints how much each one pays back. Each machine is tuned to 92–99% (the `payScale` in `js/slots/machines.js`). Free bonuses and refills come on top.
+- `node grandma-casino/tools/sim.mjs` plays 300,000 simulated spins per machine (`node tools/sim.mjs 100000 candy,world` for just some) and prints how much each one pays back. Each machine is tuned to about 103–110% (the `payScale` in `js/slots/machines.js`). Free bonuses and refills come on top.
 - `node grandma-casino/tools/sol-check.mjs` plays hundreds of solitaire games by following Hint, to check that the rules never break.
 - `node grandma-casino/tools/make-icons.mjs` redraws the home-screen icons.
 

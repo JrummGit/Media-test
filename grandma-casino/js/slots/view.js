@@ -7,7 +7,8 @@ import { awardXP, bigWin, winTier, prizeWheel, refillIfNeeded, queue } from '../
 import { machineById } from './machines.js';
 import { bulbs, gold, flash, shake, rays } from '../glitz.js';
 import { MYSTERY_CHANCE, MYSTERY_TIERS, mysterySequence, mysteryValue, METER_SPINS, METER_SEGMENTS } from './extras.js';
-import { spin as doSpin, fillerSymbol, wheelSpin, pickSequence, holdSpinStep, coinPayout, coinValue, isWild } from './engine.js';
+import { spin as doSpin, fillerSymbol, wheelSpin, pickSequence, holdSpinStep, coinPayout, coinValue, isWild, skeeSequence, boardSequence } from './engine.js';
+import { playSpin } from './features.js';
 
 const LINE_COLORS = ['#ffe14d', '#ff4d6d', '#4dd2ff', '#7cff6b', '#ff9f43', '#c77dff', '#ffffff', '#00f5d4', '#f15bb5', '#fee440'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,7 +46,7 @@ export function renderSlots(main, id) {
   const cabinet = h('div', { class: 'cabinet' }, meter, h('div', { class: 'reel-frame' }, reelWindow, h('div', { class: 'glass' })));
   bulbs(cabinet, { x: 12, y: 9, inset: 3 });
   const decor = h('div', { class: 'decor' });
-  const FLOAT = { classic: ['🍒', '⭐', '💰'], diamond: ['💎', '✨', '💠'], horseshoe: ['🪙', '✨', '🍀'], vegas: ['✨', '🎲', '⭐', '🍸'], cherry: ['🍒', '🍉', '🍋', '✨'], royal: ['👑', '💎', '✨'], pearl: ['🫧', '🐚', '✨', '🐠'], candy: ['🍬', '🍭', '✨', '🧁'], aurora: ['❄️', '✨', '⭐'], garden: ['🌸', '🦋', '🌷', '✨'], world: ['✈️', '🌍', '✨', '🗺️'] }[m.theme.key] || ['✨'];
+  const FLOAT = { classic: ['🍒', '⭐', '💰'], diamond: ['💎', '✨', '💠'], horseshoe: ['🪙', '✨', '🍀'], vegas: ['✨', '🎲', '⭐', '🍸'], cherry: ['🍒', '🍉', '🍋', '✨'], royal: ['👑', '💎', '✨'], boardwalk: ['🌊', '🐦', '☀️', '🎈'], pearl: ['🫧', '🐚', '✨', '🐠'], candy: ['🍬', '🍭', '✨', '🧁'], aurora: ['❄️', '✨', '⭐'], garden: ['🌸', '🦋', '🌷', '✨'], world: ['✈️', '🌍', '✨', '🗺️'] }[m.theme.key] || ['✨'];
   for (let i = 0; i < 14; i++) decor.append(h('span', { style: `left:${Math.random() * 100}%;animation-delay:${-Math.random() * 14}s;animation-duration:${10 + Math.random() * 8}s;font-size:${18 + Math.random() * 22}px` }, FLOAT[i % FLOAT.length]));
   const winLabel = h('div', { class: 'win-label' }, 'WIN');
   const winNum = h('div', { class: 'win-num' }, '0');
@@ -127,6 +128,7 @@ export function renderSlots(main, id) {
         break;
       case 'scatter':
       case 'bonus': el.append(h('span', { class: 'e' }, g.e), h('span', { class: 't' }, g.v)); break;
+      case 'mystery': el.append(h('span', { class: 'e' }, g.e), h('span', { class: 'q' }, '?')); break;
       case 'coin': {
         const c = coin || coinValue(m);
         el.append(h('span', { class: c.jackpot ? 'jp' : '' }, c.jackpot ? c.jackpot.toUpperCase() : short(c.x * bet())));
@@ -329,6 +331,7 @@ export function renderSlots(main, id) {
       );
     }
     await Promise.all(stops);
+    if (extras.bloom && alive) await showBloom(extras.bloom);
     current = grid.map((c) => c.slice());
     coinsShown = { ...extras.coins };
     wildMultsShown = { ...extras.wildMults };
@@ -339,6 +342,76 @@ export function renderSlots(main, id) {
       if (cover.classList.contains('sticky')) continue;
       await showTallWild(r, extras.expanded.includes(r));
     }
+  }
+
+  // Mystery buds all open into the same symbol
+  async function showBloom({ cells, into }) {
+    await wait(250);
+    play('tease');
+    for (const [r, row] of cells) cellAt(r, row)?.classList.add('budding');
+    await wait(700);
+    play('feature');
+    for (const [r, row] of cells) {
+      const c = cellAt(r, row);
+      if (!c) continue;
+      c.classList.remove('budding');
+      c.replaceChildren(symEl(into));
+      c.classList.add('bloomed');
+    }
+    sparkleEl(reelWindow, 24);
+    await wait(500);
+    for (const [r, row] of cells) cellAt(r, row)?.classList.remove('bloomed');
+  }
+
+  // Sweet Cascades: winners pop, everything drops, new candies fall in, multiplier goes up
+  async function runCascade(step) {
+    await wait(700);
+    clearWins();
+    for (const [r, row] of step.removed) cellAt(r, row)?.classList.add('pop-out');
+    play('pop');
+    await wait(450);
+    const removedReels = new Set(step.removed.map(([r]) => r));
+    for (let r = 0; r < m.reels; r++) {
+      if (!removedReels.has(r)) continue;
+      const strip = reelEls[r].querySelector('.strip');
+      const cells = step.grid[r].map((k, row) => {
+        const c = cellEl(k);
+        c.classList.add('drop-in');
+        c.style.animationDelay = (m.rows - row) * 60 + 'ms';
+        return c;
+      });
+      strip.replaceChildren(...cells);
+    }
+    play('reelStop');
+    current = step.grid.map((c) => c.slice());
+    multPop(`×${step.mult}`, 'TUMBLE');
+    banner.classList.remove('quiet');
+    banner.textContent = `🍬 Tumble ${step.cascade}! Wins now pay ×${step.mult}`;
+    await wait(650);
+    await settle(step, bet(), false);
+  }
+
+  // Walking wilds: each turtle swims one reel left and the rest of the reels respin for free
+  async function runWalk(step) {
+    await wait(800);
+    clearWins();
+    banner.classList.remove('quiet');
+    banner.textContent = '🐢 Walking wilds! The turtles swim left for a FREE respin';
+    for (let r = 0; r < m.reels; r++)
+      for (let row = 0; row < m.rows; row++) if (isWild(m, current[r][row]) && r > 0) cellAt(r, row)?.classList.add('walk');
+    play('pop');
+    await wait(550);
+    await animateReels(step, { quick: true });
+    if (!alive) return;
+    for (const [r, row] of step.walkers) cellAt(r, row)?.classList.add('walked');
+    await settle(step, bet(), false);
+  }
+
+  function multPop(text, sub = '') {
+    const el = h('div', { class: 'mult-pop' }, sub ? h('small', {}, sub) : null, text);
+    cabinet.append(el);
+    play('lock');
+    setTimeout(() => el.remove(), 1400);
   }
 
   async function showTallWild(r, expanding) {
@@ -417,25 +490,42 @@ export function renderSlots(main, id) {
     state.stats.wagered += bet();
     const ms = (state.stats.machines[m.id] ||= { spins: 0, won: 0, best: 0 });
     ms.spins++;
-    let res = doSpin(m, bet());
+    let play1 = playSpin(m, bet());
     // Test hook (used by automated checks only): keep spinning until a predicate matches.
-    if (typeof window.__lpForce === 'function') for (let i = 0; i < 200000 && !window.__lpForce(res); i++) res = doSpin(m, bet());
+    if (typeof window.__lpForce === 'function') for (let i = 0; i < 200000 && !window.__lpForce(play1); i++) play1 = playSpin(m, bet());
+    const res = play1.steps[0];
     await animateReels(res);
     if (!alive) return;
     await settle(res, bet(), false);
+    for (const step of play1.steps.slice(1)) {
+      if (!alive) return;
+      if (step.cascade) await runCascade(step);
+      else if (step.walkers) await runWalk(step);
+    }
+    if (play1.steps.length > 1) {
+      banner.textContent = m.blurb;
+      banner.classList.add('quiet');
+      if (play1.total > res.total) {
+        winLabel.textContent = 'TOTAL WIN';
+        countUp(winNum, 0, play1.total, 600);
+      }
+    }
+    const trig = play1.trig || { triggers: {} };
     awardXP(spinXP(bet()));
     state.jackpot.grand += Math.round(bet() * 0.015);
     state.meter.n++;
     state.meter.bets += bet();
     updateMeter(true);
-    track('spin', { bet: bet(), win: res.total, machine: m.id });
-    if (Object.keys(res.triggers).length) track('feature');
+    track('spin', { bet: bet(), win: play1.total, machine: m.id });
+    if (Object.keys(trig.triggers).length) track('feature');
 
     // Features
-    if (res.triggers.freeSpins) await runFreeSpins(res.triggers.freeSpins, res);
-    else if (res.triggers.wheel) await runWheel(res);
-    else if (res.triggers.pick) await runPick(res);
-    else if (res.triggers.holdSpin) await runHoldSpin(res);
+    if (trig.triggers.freeSpins) await runFreeSpins(trig.triggers.freeSpins, trig);
+    else if (trig.triggers.wheel) await runWheel(trig);
+    else if (trig.triggers.pick) await runPick(trig);
+    else if (trig.triggers.holdSpin) await runHoldSpin(trig);
+    else if (trig.triggers.skee) await runSkee(trig);
+    else if (trig.triggers.board) await runBoard(trig);
 
     // Surprises that can happen on any machine
     if (alive && (Math.random() < MYSTERY_CHANCE || window.__lpMystery)) {
@@ -446,7 +536,7 @@ export function renderSlots(main, id) {
 
     save();
     setBusy(false);
-    if (auto && alive) setTimeout(() => auto && alive && !busy && onSpin(), res.total ? 900 : 350);
+    if (auto && alive) setTimeout(() => auto && alive && !busy && onSpin(), play1.total ? 900 : 350);
   }
 
   /** Show wins for a spin. In free spins, wins add to the running total instead of the balance. */
@@ -593,16 +683,17 @@ export function renderSlots(main, id) {
   async function runFreeSpins(count, trigger) {
     const b = bet();
     await wait(600);
-    await featureIntro(m.feature.title, `You won ${count} FREE SPINS!` + (m.feature.multiplier > 1 ? ` Every win pays ×${m.feature.multiplier}!` : m.feature.sticky ? ' Crown wilds stay put!' : m.freeWildMults ? ' Wilds carry 2X, 3X or 5X!' : ''));
+    await featureIntro(m.feature.title, `You won ${count} FREE SPINS!` + (m.feature.climb ? ` The multiplier climbs after every win, all the way to ×${m.feature.climb}!` : m.mystery ? ` More mystery buds, and every win pays ×${m.feature.multiplier}!` : m.feature.multiplier > 1 ? ` Every win pays ×${m.feature.multiplier}!` : m.feature.sticky ? ' Crown wilds stay put!' : m.freeWildMults ? ' Wilds carry 2X, 3X or 5X!' : ''));
     screen.classList.add('free-mode');
     banner.classList.remove('quiet');
     let left = count;
     let done = 0;
     const ref = { total: 0 };
     const sticky = [];
+    let climb = 1;
     const updateBanner = () => {
       banner.innerHTML = '';
-      banner.append(h('span', { class: 'fs-count' }, `FREE SPIN ${done} of ${done + left}`), h('span', { class: 'fs-total' }, ` · Won: ${short(ref.total)}`));
+      banner.append(h('span', { class: 'fs-count' }, `FREE SPIN ${done} of ${done + left}`), m.feature.climb ? h('span', { class: 'fs-climb' }, ` · ×${climb}`) : null, h('span', { class: 'fs-total' }, ` · Won: ${short(ref.total)}`));
     };
     updateBanner();
     void trigger;
@@ -614,7 +705,7 @@ export function renderSlots(main, id) {
       clearWins();
       clearCovers(true);
       play('spin');
-      const res = doSpin(m, b, Math.random, { free: true, multiplier: m.feature.multiplier, stickyReels: m.feature.sticky ? sticky : undefined });
+      const res = doSpin(m, b, Math.random, { free: true, multiplier: (m.feature.multiplier || 1) * climb, stickyReels: m.feature.sticky ? sticky : undefined });
       await animateReels(res);
       if (!alive) return;
       if (m.feature.sticky) {
@@ -633,6 +724,12 @@ export function renderSlots(main, id) {
         }
       }
       await settle(res, b, true, ref);
+      if (m.feature.climb && res.total > 0 && climb < m.feature.climb) {
+        climb++;
+        await wait(300);
+        multPop(`×${climb}`, 'MULTIPLIER UP');
+        screen.style.setProperty('--climb', climb);
+      }
       updateBanner();
       winLabel.textContent = 'FREE SPINS WIN';
       winNum.textContent = fmt(ref.total);
@@ -713,6 +810,170 @@ export function renderSlots(main, id) {
       document.body.append(back);
     });
     await featureEnd('Prize Pick total', total, b);
+  }
+
+  // ----- Skee-Ball (Garden State Boardwalk) -----
+  async function runSkee(res) {
+    const b = bet();
+    const f = m.feature;
+    const balls = f.balls[res.bonus.count] || f.balls[3];
+    await wait(500);
+    await featureIntro('Skee-Ball!', `You've got ${balls} balls! Tap ROLL and send each one up the lane. The little holes at the top pay the most!`, 'Play ball!');
+    const seq = skeeSequence(f, balls);
+    // where each ring sits on the target, in % of the target box
+    const POS = [[50, 88, 44], [50, 68, 34], [50, 50, 26], [50, 34, 20], [50, 17, 15], [86, 10, 11], [14, 10, 11]];
+    const total = await new Promise((resolve) => {
+      let i = 0;
+      let sum = 0;
+      const totalEl = h('span', {}, '0');
+      const left = h('div', { class: 'sk-balls' });
+      const drawBalls = () => {
+        left.innerHTML = '';
+        for (let k = 0; k < balls; k++) left.append(h('span', { class: k < i ? 'used' : '' }, '🟤'));
+      };
+      drawBalls();
+      const target = h('div', { class: 'sk-target' }, f.rings.map((ring, k) => h('div', {
+        class: 'sk-hole' + (k >= 5 ? ' corner' : ''),
+        style: `left:${POS[k][0]}%;top:${POS[k][1]}%;width:${POS[k][2]}%;`,
+      }, h('span', {}, short(ring.x * b)))));
+      const ball = h('div', { class: 'sk-ball' });
+      const lane = h('div', { class: 'sk-lane' }, target, ball);
+      const rollBtn = h('button', { class: 'btn btn-gold btn-huge sk-roll' }, '🎳 ROLL!');
+      const box = h('div', { class: 'sk-box' },
+        h('div', { class: 'sk-title' }, gold('SKEE-BALL')),
+        h('div', { class: 'sk-sub' }, 'Garden State Boardwalk'),
+        lane, h('div', { class: 'sk-row' }, left, h('div', { class: 'sk-won' }, 'Won: ', totalEl)), rollBtn);
+      const back = h('div', { class: 'modal-back sk-back' }, box);
+      document.body.append(back);
+      let rolling = false;
+      rollBtn.addEventListener('click', async () => {
+        if (rolling || i >= seq.length) return;
+        rolling = true;
+        const k = seq[i++];
+        drawBalls();
+        play('spin');
+        ball.className = 'sk-ball';
+        ball.style.left = '50%';
+        ball.style.top = '108%';
+        void ball.offsetWidth;
+        ball.classList.add('go');
+        ball.style.left = POS[k][0] + '%';
+        ball.style.top = POS[k][1] + '%';
+        await wait(1100);
+        const hole = target.children[k];
+        hole.classList.remove('hit');
+        void hole.offsetWidth;
+        hole.classList.add('hit');
+        ball.classList.add('in');
+        const v = f.rings[k].x * b;
+        sum += v;
+        play(k >= 4 ? 'bigWin' : 'coins');
+        if (k >= 5) { flash('#fff6c0'); confetti(100); }
+        sparkleEl(hole, 18);
+        countUp(totalEl, sum - v, sum, 500);
+        await wait(700);
+        rolling = false;
+        if (i >= seq.length) {
+          rollBtn.textContent = 'Collect!';
+          rollBtn.onclick = () => { back.classList.add('closing'); setTimeout(() => back.remove(), 250); resolve(sum); };
+        }
+      });
+    });
+    await featureEnd('Skee-Ball total', total, b);
+  }
+
+  // ----- World Trip board game (Around the World) -----
+  async function runBoard() {
+    const b = bet();
+    const f = m.feature;
+    await wait(500);
+    await featureIntro('World Trip!', `Roll the dice ${f.rolls} times and fly around the world! Land on cities for prizes, ✖️ to grow your multiplier, 🎲 for an extra roll, and pass Home for a bonus.`, 'Let\'s fly!');
+    const trip = boardSequence(f);
+    // the 16 spaces sit around the edge of a 5 x 5 square
+    const ring = [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2], [4, 1], [4, 0], [3, 0], [2, 0], [1, 0]];
+    const total = await new Promise((resolve) => {
+      const board = h('div', { class: 'wt-board' });
+      const spaces = f.spaces.map((sp, k) => {
+        const el = h('div', { class: `wt-space wt-${sp.t}`, style: `grid-row:${ring[k][0] + 1};grid-column:${ring[k][1] + 1}` },
+          h('span', { class: 'wt-e' }, sp.e),
+          h('small', {}, sp.t === 'coin' || sp.t === 'jackpot' || sp.t === 'start' ? short(sp.x * b) : sp.t === 'mult' ? '×+1' : '+1 roll'));
+        board.append(el);
+        return el;
+      });
+      const die = h('div', { class: 'wt-die' }, '🎲');
+      const sumEl = h('span', {}, '0');
+      const multEl = h('span', {}, '×1');
+      const rollsEl = h('span', {}, String(f.rolls));
+      const msg = h('div', { class: 'wt-msg' }, 'Tap ROLL to start your trip!');
+      const rollBtn = h('button', { class: 'btn btn-gold wt-rollbtn' }, '🎲 ROLL');
+      const center = h('div', { class: 'wt-center' },
+        h('div', { class: 'wt-title' }, gold('WORLD TRIP')), die,
+        h('div', { class: 'wt-stats' }, h('div', {}, 'Won ', sumEl), h('div', {}, 'Multiplier ', multEl), h('div', {}, 'Rolls ', rollsEl)),
+        msg, rollBtn);
+      board.append(center);
+      const plane = h('div', { class: 'wt-plane' }, '✈️');
+      board.append(plane);
+      const placePlane = (k) => {
+        const el = spaces[k];
+        plane.style.left = el.offsetLeft + el.offsetWidth / 2 + 'px';
+        plane.style.top = el.offsetTop + el.offsetHeight / 2 + 'px';
+      };
+      const back = h('div', { class: 'modal-back wt-back' }, h('div', { class: 'wt-box' }, board));
+      document.body.append(back);
+      requestAnimationFrame(() => placePlane(0));
+      let i = 0;
+      let pos = 0;
+      let busyRoll = false;
+      rollBtn.addEventListener('click', async () => {
+        if (busyRoll) return;
+        if (i >= trip.moves.length) {
+          back.classList.add('closing');
+          setTimeout(() => back.remove(), 250);
+          return resolve(trip.total * b);
+        }
+        busyRoll = true;
+        const mv = trip.moves[i++];
+        die.classList.add('rolling');
+        play('spin');
+        for (let t = 0; t < 8; t++) {
+          die.textContent = '⚀⚁⚂⚃⚄⚅'[Math.floor(Math.random() * 6)];
+          await wait(70);
+        }
+        die.classList.remove('rolling');
+        die.textContent = '⚀⚁⚂⚃⚄⚅'[mv.d - 1];
+        msg.textContent = `You rolled a ${mv.d}!`;
+        await wait(400);
+        for (let s2 = 0; s2 < mv.d; s2++) {
+          pos = (pos + 1) % spaces.length;
+          placePlane(pos);
+          play('tick');
+          if (pos === 0) { spaces[0].classList.add('hit'); msg.textContent = `🏠 Passed Home! +${short(f.spaces[0].x * b)}`; play('coins'); }
+          await wait(260);
+        }
+        const sp = f.spaces[pos];
+        const el = spaces[pos];
+        el.classList.remove('hit');
+        void el.offsetWidth;
+        el.classList.add('hit');
+        sparkleEl(el, 14);
+        if (sp.t === 'coin' || sp.t === 'start') { play('coins'); msg.textContent = `${sp.e} ${sp.name}! +${short(sp.x * b)}`; }
+        else if (sp.t === 'jackpot') { play('bigWin'); flash('#fff6c0'); confetti(140); msg.textContent = `💎 ${sp.name} JACKPOT! +${short(sp.x * b)}`; }
+        else if (sp.t === 'mult') { play('levelUp'); msg.textContent = `✖️ Your multiplier is now ×${mv.mult}!`; }
+        else if (sp.t === 'roll') { play('feature'); msg.textContent = '🎲 An extra roll!'; }
+        countUp(sumEl, Number(sumEl.dataset.v || 0), mv.sum * b, 400, short);
+        sumEl.dataset.v = mv.sum * b;
+        multEl.textContent = '×' + mv.mult;
+        rollsEl.textContent = String(mv.rolls);
+        busyRoll = false;
+        if (i >= trip.moves.length) {
+          await wait(800);
+          msg.textContent = mv.mult > 1 ? `Trip over! ${short(mv.sum * b)} × ${mv.mult} = ${short(trip.total * b)}` : `Trip over! You won ${short(trip.total * b)}`;
+          rollBtn.textContent = 'Collect!';
+          if (mv.mult > 1) play('win');
+        }
+      });
+    });
+    await featureEnd('World Trip total', total, b);
   }
 
   // ----- Hold & Spin -----
@@ -843,8 +1104,13 @@ function showPaytable(m, bet) {
   if (m.symbols.W3) how.push('2X and 3X wilds stand in for any symbol and multiply your win. Two wilds on a line can multiply ×6!');
   else how.push('WILD stands in for any symbol except bonus symbols.');
   if (m.stackWild) how.push('Sometimes a whole reel turns WILD!');
-  if (m.expandWild) how.push('A crown WILD grows to fill its whole reel.');
-  if (f.type === 'freeSpins') how.push(`3 or more FREE SPINS symbols anywhere: ${f.awards[3]}, ${f.awards[4]} or ${f.awards[5]} free spins.` + (f.multiplier > 1 ? ` All free-spin wins pay ×${f.multiplier}.` : '') + (f.sticky ? ' Growing crowns stay for every free spin!' : '') + (m.freeWildMults ? ' Wilds carry 2X, 3X or 5X and multiply together!' : ''));
+  if (m.expandWild) how.push('A WILD on the middle reels grows to fill its whole reel.');
+  if (m.walkWild) how.push('Walking wilds: every turtle WILD gives a FREE respin, swimming one reel to the left each time until it walks off the screen.');
+  if (m.cascade) how.push(`Sweet Cascades: winning candies pop and new ones tumble in for free. Each tumble in a row pays more: ×2, ×3, ×5, then ×8!`);
+  if (m.mystery) how.push('Mystery buds 🌱 all bloom into the same symbol, sometimes filling whole reels. It could even be a WILD!');
+  if (f.type === 'freeSpins') how.push(`3 or more FREE SPINS symbols anywhere: ${f.awards[3]}, ${f.awards[4]} or ${f.awards[5]} free spins.` + (f.multiplier > 1 ? ` All free-spin wins pay ×${f.multiplier}.` : '') + (f.climb ? ` The multiplier starts at ×1 and climbs by 1 after every winning free spin, up to ×${f.climb}!` : '') + (m.mystery ? ' Extra mystery buds in free spins!' : '') + (f.sticky ? ' Growing crowns stay for every free spin!' : '') + (m.freeWildMults ? ' Wilds carry 2X, 3X or 5X and multiply together!' : ''));
+  if (f.type === 'skee') how.push('3 or more SKEE-BALL tickets: play Skee-Ball with 3, 4 or 5 balls. The little holes at the top pay 25× and 100× your bet!');
+  if (f.type === 'board') how.push(`3 or more planes: the World Trip board game! ${f.rolls} rolls of the dice around the world. Cities pay prizes, ✖️ spaces raise your multiplier (up to ×${f.maxMult}), 🎲 gives an extra roll and Monte Carlo pays ${f.spaces.find((x) => x.t === 'jackpot').x}×.`);
   if (f.type === 'wheel') how.push('3 BONUS symbols: spin the Lucky Wheel for up to 250× your bet!');
   if (f.type === 'pick') how.push('3 or more BONUS gifts: Prize Pick! Pick gifts for prizes until you find COLLECT.');
   if (f.type === 'holdSpin') how.push('6 or more gold coins start Hold & Spin. Coins stick, new coins reset spins to 3. Fill all 15 spots for the GRAND jackpot!');
@@ -859,6 +1125,6 @@ function glyphMini(m, key) {
   else if (g.t === 'seven') { el.classList.add('c-' + g.c); el.append(h('span', {}, '7')); }
   else if (g.t === 'bar') for (let i = 0; i < g.n; i++) el.append(h('span', { class: 'bar' }, 'BAR'));
   else if (g.t === 'letter') el.append(h('span', { style: `color:${g.c}` }, g.v));
-  else if (g.t === 'wild') el.append(h('span', { class: 'w' }, g.v));
+  else if (g.t === 'wild') { if (g.e) el.append(h('span', { class: 'e' }, g.e)); el.append(h('span', { class: 'w' }, g.v)); }
   return el;
 }

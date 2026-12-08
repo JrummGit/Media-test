@@ -65,6 +65,12 @@ export function generateGrid(m, rng = Math.random, opts = {}) {
       grid.push(col);
       continue;
     }
+    // Mystery buds sometimes fill a whole reel (more often in free spins)
+    if (m.mystery && rng() < (opts.free ? m.mystery.freeStack : m.mystery.stack)) {
+      for (let row = 0; row < m.rows; row++) col.push(m.mystery.key);
+      grid.push(col);
+      continue;
+    }
     const entries = reelEntries(m, r);
     for (let row = 0; row < m.rows; row++) {
       let key = pickWeighted(entries, rng);
@@ -74,6 +80,24 @@ export function generateGrid(m, rng = Math.random, opts = {}) {
       if (m.symbols[key].coin) extras.coins[`${r},${row}`] = coinValue(m, rng);
     }
     grid.push(col);
+  }
+  // Walking wilds stay on the screen for the respin (they've moved one reel left)
+  if (opts.fixed) {
+    for (const [pos, key] of Object.entries(opts.fixed)) {
+      const [r, row] = pos.split(',').map(Number);
+      grid[r][row] = key;
+      delete extras.coins[pos];
+    }
+  }
+  // Mystery buds all bloom into the same symbol
+  if (m.mystery) {
+    const cells = findCells(m, grid, (k) => k === m.mystery.key);
+    if (cells.length) {
+      const into = pickWeighted(m.mystery.reveal, rng);
+      for (const [r] of cells) if (!extras.pre[r]) extras.pre[r] = grid[r].slice();
+      for (const [r, row] of cells) grid[r][row] = into;
+      extras.bloom = { cells, into };
+    }
   }
   // Expanding wilds: a wild landing on certain reels fills the whole reel.
   if (m.expandWild) {
@@ -249,6 +273,65 @@ export function holdSpinStep(m, locked, rng = Math.random) {
       if (rng() < m.feature.respinChance) fresh[k] = coinValue(m, rng);
     }
   return fresh;
+}
+
+/** Walking wilds: every wild on the screen steps one reel to the left for a free respin (off the edge, it's gone). */
+export function nextWalkers(m, grid) {
+  return findCells(m, grid, (k) => isWild(m, k)).filter(([r]) => r > 0).map(([r, row]) => [r - 1, row]);
+}
+
+/** Cascades: winning symbols pop, the rest drop down, and new ones fall in from the top. */
+export function cascadeStep(m, grid, removeCells, rng = Math.random) {
+  const rm = new Set(removeCells.map(([r, row]) => r + ',' + row));
+  const out = [];
+  const fresh = [];
+  for (let r = 0; r < m.reels; r++) {
+    const keep = grid[r].filter((k, row) => !rm.has(r + ',' + row));
+    const adds = [];
+    const entries = reelEntries(m, r);
+    while (adds.length + keep.length < m.rows) {
+      let key = pickWeighted(entries, rng);
+      let guard = 0;
+      while (m.symbols[key].onePerReel && (keep.includes(key) || adds.includes(key)) && guard++ < 20) key = pickWeighted(entries, rng);
+      adds.push(key);
+    }
+    adds.forEach((_, row) => fresh.push([r, row]));
+    out.push([...adds, ...keep]);
+  }
+  return { grid: out, fresh };
+}
+
+/** Skee-Ball: which ring each ball rolls into. */
+export function skeeSequence(f, balls, rng = Math.random) {
+  return Array.from({ length: balls }, () => pickWeighted(f.rings.map((x, i) => [i, x.w]), rng));
+}
+
+/** World Trip board game: roll the dice and travel around the board collecting prizes. */
+export function boardSequence(f, rng = Math.random) {
+  const n = f.spaces.length;
+  let pos = 0;
+  let rolls = f.rolls;
+  let sum = 0;
+  let mult = 1;
+  const moves = [];
+  while (rolls > 0 && moves.length < 40) {
+    rolls--;
+    const d = 1 + Math.floor(rng() * 6);
+    let np = pos + d;
+    let passed = false;
+    if (np >= n) {
+      np -= n;
+      passed = true;
+      sum += f.spaces[0].x;
+    }
+    pos = np;
+    const sp = f.spaces[pos];
+    if (sp.t === 'coin' || sp.t === 'jackpot') sum += sp.x;
+    else if (sp.t === 'mult') mult = Math.min(f.maxMult, mult + 1);
+    else if (sp.t === 'roll') rolls++;
+    moves.push({ d, pos, passed, sum, mult, rolls });
+  }
+  return { moves, total: sum * mult };
 }
 
 export function coinPayout(m, coin, bet) {
