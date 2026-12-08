@@ -207,7 +207,7 @@ export function renderProfile(main) {
       h('div', { class: 'set-label' }, 'Music'),
       h('div', { class: 'seg' }, [[true, '🎵 On'], [false, '🔇 Off']].map(([v, t]) => h('button', { class: state.settings.music === v ? 'on' : '', onclick: () => { setMusic(v); main.innerHTML = ''; renderProfile(main); play('tap'); } }, t)))),
     h('div', { class: 'prof-set' },
-      h('div', { class: 'set-label' }, 'Visits from Baci 🐶'),
+      h('div', { class: 'set-label' }, 'Visits from the pups 🐶'),
       h('div', { class: 'seg' }, [[true, '🐾 On'], [false, 'Off']].map(([v, t]) => h('button', { class: state.settings.baci === v ? 'on' : '', onclick: () => { state.settings.baci = v; save(); main.innerHTML = ''; renderProfile(main); play(v ? 'woof' : 'tap'); } }, t)))),
     state.settings.music ? h('div', { class: 'now-playing' },
       h('span', {}, '🎶 Now playing: ', nowName),

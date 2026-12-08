@@ -128,6 +128,21 @@ const SOUNDS = {
       noise(t, 0.08, 0.12, 900);
     });
   },
+  yip() {
+    // a tiny high yip
+    [0, 0.16].forEach((t) => {
+      tone(980, t, 0.08, { type: 'square', vol: 0.06, slide: 500, attack: 0.005 });
+      tone(760, t, 0.09, { type: 'triangle', vol: 0.16, slide: 380, attack: 0.005 });
+    });
+  },
+  ruff() {
+    // a low, scruffy ruff-ruff
+    [0, 0.26].forEach((t) => {
+      tone(300, t, 0.16, { type: 'sawtooth', vol: 0.13, slide: -120, attack: 0.012 });
+      tone(150, t, 0.16, { type: 'triangle', vol: 0.22, slide: -50, attack: 0.012 });
+      noise(t, 0.1, 0.14, 600);
+    });
+  },
   pop() { tone(500, 0, 0.12, { type: 'sine', vol: 0.25, slide: 500 }); },
 };
 

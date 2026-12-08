@@ -214,7 +214,7 @@ function dashboard(main) {
     sel('Gentle break reminder', 'breakMinutes', [[0, 'Off'], [45, 'After 45 minutes'], [60, 'After 1 hour'], [90, 'After 1½ hours'], [120, 'After 2 hours']]),
     sel('Sound effects', 'sound', [[true, 'On'], [false, 'Off']]),
     sel('Background music', 'music', [[true, 'On'], [false, 'Off']]),
-    sel('Baci pop-ups', 'baci', [[true, 'On'], [false, 'Off']]),
+    sel('Dog pop-ups (Baci, Kiba, Max, Puck)', 'baci', [[true, 'On'], [false, 'Off']]),
   ));
 
   // Messages how-to

@@ -1,9 +1,9 @@
 // Offline cache. Bump VERSION when files change so phones pick up the update.
-const VERSION = 'lp-6';
+const VERSION = 'lp-7';
 const FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'js/main.js', 'js/state.js', 'js/ui.js', 'js/audio.js', 'js/fx.js', 'js/rewards.js', 'js/catalog.js', 'js/lobby.js',
-  'js/shop.js', 'js/family.js', 'js/solitaire.js', 'js/solitaire-rules.js', 'js/slots/engine.js', 'js/slots/machines.js', 'js/slots/view.js', 'js/slots/extras.js', 'js/slots/features.js', 'js/glitz.js', 'js/music.js', 'js/daily-notes.js', 'js/baci.js', 'js/words.js', 'js/words-rules.js', 'img/baci.jpg', 'img/baci-face.jpg', 'js/missions.js',
+  'js/shop.js', 'js/family.js', 'js/solitaire.js', 'js/solitaire-rules.js', 'js/slots/engine.js', 'js/slots/machines.js', 'js/slots/view.js', 'js/slots/extras.js', 'js/slots/features.js', 'js/glitz.js', 'js/music.js', 'js/daily-notes.js', 'js/baci.js', 'js/words.js', 'js/words-rules.js', 'img/baci.jpg', 'img/baci-face.jpg', 'img/kiba.jpg', 'img/kiba-face.jpg', 'img/max.jpg', 'img/max-face.jpg', 'img/puck.jpg', 'img/puck-face.jpg', 'js/missions.js',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

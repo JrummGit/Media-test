@@ -36,12 +36,10 @@ document.addEventListener('equip', renderHeader);
 
 renderRoute();
 
-// Baci the dog is everyone's friend: her picture is free to use.
-if (!owns('av_baci')) {
-  grant('av_baci');
-  save();
-}
-if (!state.baciMet) setTimeout(meetBaci, 1200);
+// The family dogs are everyone's friends: their pictures are free to use.
+for (const id of ['av_baci', 'av_kiba', 'av_max', 'av_puck']) if (!owns(id)) grant(id);
+save();
+if (!state.dogsMet || state.dogsMet.length < 4) setTimeout(meetBaci, 1200);
 else startBaci();
 
 // Ask the browser to keep her saved progress for good (not clear it to save space).

@@ -953,3 +953,16 @@ body.no-hdr #main { padding-top: calc(env(safe-area-inset-top) + 8px); }
 /* Baci's bubble never blocks a tap on the game underneath; only Baci's face is tappable */
 .baci-pop > .baci-bubble { pointer-events: none; }
 body.in-game .baci-pop { opacity: .97; }
+.pack-row { display: grid; gap: 8px; margin-bottom: 6px; }
+.pack-row.n4 { grid-template-columns: 1fr 1fr; }
+.pack-row.n3 { grid-template-columns: 1fr 1fr 1fr; }
+.pack-row.n2 { grid-template-columns: 1fr 1fr; }
+.pack-row.n1 { grid-template-columns: min(200px, 24vh); justify-content: center; }
+.pack-row figure { margin: 0; }
+.pack-portrait { width: 100%; max-height: 22vh; object-fit: contain; border-radius: 14px; box-shadow: 0 0 0 3px #ffd34d, 0 0 16px #ffd34d66; animation: baciBob 2.2s ease-in-out infinite; }
+.pack-row figure:nth-child(2) .pack-portrait { animation-delay: -.5s; }
+.pack-row figure:nth-child(3) .pack-portrait { animation-delay: -1s; }
+.pack-row figure:nth-child(4) .pack-portrait { animation-delay: -1.5s; }
+.pack-row figcaption { font-weight: 900; color: #ffd34d; font-size: 1.05rem; margin-top: 4px; }
+.pack-row.n4 { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pack-row.n4 figcaption { font-size: .9rem; }
