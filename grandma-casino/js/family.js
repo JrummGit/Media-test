@@ -13,7 +13,7 @@ export const family = { grandmaName: '', pin: '1234', messages: [], fileMessages
 /** Messages from family.json plus the automatic daily notes, oldest first. */
 export function refreshMessages() {
   const daily = family.dailyOn ? dailyNotes(family.senders) : [];
-  family.messages = [...family.fileMessages, ...daily, ...(state.localMail || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  family.messages = [...family.fileMessages, ...daily, ...(state.localMail || []), ...(state.tour?.mail || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
   archiveVoices();
 }
 
@@ -45,6 +45,7 @@ export async function loadFamily() {
     family.pin = String(data.familyPin || '1234');
     family.fileMessages = (data.messages || []).filter((m) => m && m.id && m.text);
     family.dailyOn = data.dailyNotes !== false;
+    family.tourMessages = data.tourMessages || {};
     const fam = (data.dailyFamily || []).filter((p) => p && p.name);
     if (fam.length) family.senders = fam;
     refreshMessages();
@@ -199,6 +200,7 @@ function dashboard(main) {
       stat('Solitaire wins', `${st.solWon} of ${st.solPlayed}`),
       stat('Beauty treasures', `${(state.beauty?.owned || []).length}`),
       stat('Blackjack hands won', `${st.bjWins || 0} of ${st.bjHands || 0} (${st.bjBlackjacks || 0} blackjacks)`),
+      stat('Grand Tour', state.tour ? `Stop ${state.tour.stop} of 20${state.tour.lap > 1 ? ` (trip ${state.tour.lap})` : ''}` : 'Not started'),
       stat('Paintings finished', `${st.artDone || 0}`),
       stat('Word Search solved', `${st.wordWon || 0} of ${st.wordPlayed || 0}`),
       stat('Best solitaire', st.solBestSeconds ? `${Math.floor(st.solBestSeconds / 60)}:${String(st.solBestSeconds % 60).padStart(2, '0')}` : '—'),

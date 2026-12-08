@@ -2,7 +2,7 @@
 
 const KEY = 'luckyPalace.v1';
 
-export const BETS = [5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2500000];
+export const BETS = [5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000, 10000000];
 export const START_COINS = 1_000_000;
 export const REFILL_COINS = 1_000_000;
 
@@ -43,6 +43,7 @@ function fresh() {
     art: { progress: {}, done: [] },
     localMail: [],
     voiceBox: [],
+    tour: { stop: 0, miles: 0, lap: 1, total: 0, mail: [] },
     beauty: { owned: [], vanity: 'cozy', vanities: ['cozy'], buys: 0, sets: [] },
     baciDay: null,
   };
@@ -120,7 +121,10 @@ export function spend(n) {
 // ---------- levels ----------
 export const xpToNext = (level) => Math.round(100 * Math.pow(level, 1.6));
 export const levelReward = (level) => 250_000 * level;
-export const maxBetIndex = (level = state.level) => Math.min(BETS.length - 1, 2 + Math.floor(level / 2));
+// Up to 2.5M by Level 12, then 5M at Level 20 and 10M at Level 30.
+export const maxBetIndex = (level = state.level) => Math.min(8, 2 + Math.floor(level / 2)) + (level >= 20 ? 1 : 0) + (level >= 30 ? 1 : 0);
+/** XP for one bet: a little more for bigger bets, but not so much that big bets race through the levels. */
+export const spinXP = (bet) => 8 + 2 * Math.max(0, BETS.findLastIndex((b) => b <= bet));
 
 /** Adds XP and returns the list of new levels reached (usually empty). */
 export function addXP(n) {

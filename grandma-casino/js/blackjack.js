@@ -1,6 +1,6 @@
 // Blackjack: get closer to 21 than the dealer without going over.
 // 6-deck shoe, dealer stands on all 17s, blackjack pays 3 to 2, double on any two cards, split once.
-import { state, save, spend, addCoins, track, BETS, maxBetIndex } from './state.js';
+import { state, save, spend, addCoins, track, BETS, maxBetIndex, spinXP } from './state.js';
 import { h, fmt, short, modal, backBar, coinIcon } from './ui.js';
 import { play } from './audio.js';
 import { confetti, flyCoins, sparkleEl, coinShower } from './fx.js';
@@ -353,7 +353,7 @@ export function renderBlackjack(main) {
     st.wagered += wager;
     st.biggestWin = Math.max(st.biggestWin, net);
     track('bjHand', { bet: wager, win: paid, net });
-    awardXP(wager / 1000);
+    awardXP(spinXP(wager) * 2);
     save();
     draw();
     if (hands.some((x) => x.result === 'bj')) {

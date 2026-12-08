@@ -11,6 +11,7 @@ import { bulbs, gold, rays, chestSVG } from './glitz.js';
 import { ensureMissions, missionsReady, missionsDone } from './missions.js';
 import { solReward } from './solitaire.js';
 import { wordReward } from './words.js';
+import { tourBanner } from './tour.js';
 
 function greeting() {
   const hr = new Date().getHours();
@@ -97,6 +98,7 @@ export function renderLobby(main) {
       h('div', { class: 'mini-dots' }, ensureMissions().map((m) => h('span', { class: m.progress >= m.goal ? 'on' : '' }))),
       h('div', { class: 'bonus-s' }, `${done} of 3 done`));
     wrap.append(h('div', { class: 'bonus-row' }, daily, chest, missions));
+    wrap.append(tourBanner());
 
     // ---- slots ----
     wrap.append(h('h2', { class: 'section' }, gold('SLOT MACHINES')));

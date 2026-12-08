@@ -10,7 +10,7 @@ It's a separate project from the Press Play Media storefront, and it contains no
 
 ## What's inside
 
-**Six slot machines.** New ones unlock as she levels up:
+**Eleven slot machines.** New ones unlock as she levels up:
 
 | Machine | Unlocks | Special feature |
 |---|---|---|
@@ -20,6 +20,16 @@ It's a separate project from the Press Play Media storefront, and it contains no
 | Vegas Nights | Level 5 | 243 ways to win, free spins with 2X/3X/5X wilds that multiply together |
 | Cherry Jubilee | Level 8 | Fruit classic, Prize Pick bonus (pick gifts until COLLECT) |
 | Royal Fortune | Level 12 | Crown wilds expand to fill the reel and stay put during free spins |
+| Pearl Lagoon | Level 15 | Under-the-sea Hold & Spin with MINI / MINOR / MAJOR / GRAND jackpots |
+| Sweet Shoppe | Level 20 | Candy-store classic with the Sweet Pick bonus |
+| Northern Lights | Level 25 | 243 ways to win, free spins with 2X/3X/5X wilds |
+| Garden Party | Level 30 | Stacked butterfly wilds, free spins where every win pays ×3 |
+| Around the World | Level 40 | The grand finale: globe wilds expand to fill the reel, 3 planes spin the World Wheel |
+
+**Leveling pace.** Each spin earns 8 to 28 XP depending on the bet size, so big bets help a little but can't race through the levels. If she plays a few hundred spins a day, she reaches Level 12 in a few days, Level 30 in about a month and Level 40 in about two and a half months. Bigger bets unlock along the way: up to 2.5M by Level 12, 5M at Level 20 and 10M at Level 30.
+
+**The Grand Tour.** A trip around the world in 20 stops, from Atlantic City to Paris to Tokyo and back to Las Vegas. Everything she plays earns travel miles (a spin is 1–2, a solitaire or Word Search win 40, a finished painting 60, a bonus game 15), and the trip is sized to take about 3 months. Each stop sends a postcard, a coin prize and a souvenir for her collection. Every 5th stop (Hollywood, London, Monte Carlo and the Las Vegas finale) unlocks a surprise message from the family that stays in her mailbox. When she finishes, she can go around again with bigger prizes. The lobby shows her next stop and how close she is; tap it for the route map and her souvenirs.
+- To change a milestone message, or add a voice memo to one, add `tourMessages` to `family.json`: `"tourMessages": { "5": { "from": "Joey", "text": "...", "audio": "voice/joey-hollywood.m4a" } }`. Stops 5, 10, 15 and 20 have messages.
 
 All machines have win lines that light up, near-miss "tease" reels, Big / Huge / Mega / Epic win celebrations with coin showers, a paytable (ⓘ button), bet levels that unlock with her level, and an optional Auto spin.
 

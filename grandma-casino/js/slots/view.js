@@ -1,5 +1,5 @@
 // The slot machine screen: reels, spin button, wins, and the bonus features.
-import { state, save, spend, addCoins, BETS, maxBetIndex, track } from '../state.js';
+import { state, save, spend, addCoins, BETS, maxBetIndex, spinXP, track } from '../state.js';
 import { h, fmt, short, modal, toast, backBar, coinIcon } from '../ui.js';
 import { play } from '../audio.js';
 import { coinShower, confetti, sparkleEl, countUp, flyCoins, emojiBurst } from '../fx.js';
@@ -45,7 +45,7 @@ export function renderSlots(main, id) {
   const cabinet = h('div', { class: 'cabinet' }, meter, h('div', { class: 'reel-frame' }, reelWindow, h('div', { class: 'glass' })));
   bulbs(cabinet, { x: 12, y: 9, inset: 3 });
   const decor = h('div', { class: 'decor' });
-  const FLOAT = { classic: ['🍒', '⭐', '💰'], diamond: ['💎', '✨', '💠'], horseshoe: ['🪙', '✨', '🍀'], vegas: ['✨', '🎲', '⭐', '🍸'], cherry: ['🍒', '🍉', '🍋', '✨'], royal: ['👑', '💎', '✨'] }[m.theme.key] || ['✨'];
+  const FLOAT = { classic: ['🍒', '⭐', '💰'], diamond: ['💎', '✨', '💠'], horseshoe: ['🪙', '✨', '🍀'], vegas: ['✨', '🎲', '⭐', '🍸'], cherry: ['🍒', '🍉', '🍋', '✨'], royal: ['👑', '💎', '✨'], pearl: ['🫧', '🐚', '✨', '🐠'], candy: ['🍬', '🍭', '✨', '🧁'], aurora: ['❄️', '✨', '⭐'], garden: ['🌸', '🦋', '🌷', '✨'], world: ['✈️', '🌍', '✨', '🗺️'] }[m.theme.key] || ['✨'];
   for (let i = 0; i < 14; i++) decor.append(h('span', { style: `left:${Math.random() * 100}%;animation-delay:${-Math.random() * 14}s;animation-duration:${10 + Math.random() * 8}s;font-size:${18 + Math.random() * 22}px` }, FLOAT[i % FLOAT.length]));
   const winLabel = h('div', { class: 'win-label' }, 'WIN');
   const winNum = h('div', { class: 'win-num' }, '0');
@@ -423,7 +423,7 @@ export function renderSlots(main, id) {
     await animateReels(res);
     if (!alive) return;
     await settle(res, bet(), false);
-    awardXP(bet() / 1000);
+    awardXP(spinXP(bet()));
     state.jackpot.grand += Math.round(bet() * 0.015);
     state.meter.n++;
     state.meter.bets += bet();
