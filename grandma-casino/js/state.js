@@ -40,6 +40,7 @@ function fresh() {
     },
     solitaireSave: null,
     wordSave: null,
+    beauty: { owned: [], vanity: 'cozy', vanities: ['cozy'], buys: 0, sets: [] },
     baciDay: null,
   };
 }

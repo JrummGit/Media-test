@@ -10,6 +10,7 @@ import { renderShop, renderHome, renderProfile } from './shop.js';
 import { renderFamily, loadFamily, unreadMessages, applyTextSize } from './family.js';
 import { renderMissions } from './missions.js';
 import { renderWords } from './words.js';
+import { renderBeauty, renderVanity } from './beauty.js';
 import { startBaci, meetBaci } from './baci.js';
 import { grant, owns } from './state.js';
 
@@ -32,6 +33,9 @@ route(/^#\/mail$/, renderMail);
 route(/^#\/family$/, renderFamily);
 route(/^#\/missions$/, renderMissions);
 route(/^#\/words$/, renderWords);
+route(/^#\/beauty$/, (m) => renderBeauty(m));
+route(/^#\/beauty\/(\w+)$/, renderBeauty);
+route(/^#\/vanity$/, renderVanity);
 document.addEventListener('equip', renderHeader);
 
 renderRoute();

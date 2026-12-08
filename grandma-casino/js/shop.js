@@ -6,6 +6,7 @@ import { setMusic, nextSong, currentSong, onSongChange, refreshMusic } from './m
 import { sparkleEl, confetti, emojiBurst } from './fx.js';
 import { CATALOG, SHOP_TABS, HOME_SLOTS, item } from './catalog.js';
 import { family } from './family.js';
+import { BEAUTY, beautyCount, vanityScene } from './beauty.js';
 
 function equipped(it) {
   if (it.cat === 'avatar') return state.avatar === it.id;
@@ -67,6 +68,8 @@ export async function buy(it, el) {
 export function renderShop(main, tab = 'home') {
   const wrap = h('div', { class: 'shop' }, h('h1', { class: 'greet' }, '🛍️ Treasure Shop'));
   const tabs = h('div', { class: 'tabs' }, SHOP_TABS.map((t) => h('button', { class: 'tab' + (t.key === tab ? ' on' : ''), onclick: () => { play('tap'); go('#/shop/' + t.key); } }, h('span', { class: 'tab-e' }, t.e), t.name)));
+  wrap.append(h('button', { class: 'beauty-banner', onclick: () => { play('tap'); go('#/beauty'); } },
+    h('span', { class: 'bb-e' }, '💄'), h('span', {}, h('b', {}, 'The Beauty Counter'), h('small', {}, 'Lipsticks, perfumes & pretty treasures')), h('span', { class: 'bb-go' }, '›')));
   wrap.append(tabs);
   const grid = h('div', { class: 'shop-grid' });
   const draw = () => {
@@ -152,6 +155,9 @@ export function renderHome(main) {
     h('div', { class: 'home-stats' }, h('span', {}, `Home value: `, coinIcon(), ' ', short(homeValue())), h('span', {}, `${filled} of ${HOME_SLOTS.length} spots decorated`)),
     scene,
     h('p', { class: 'home-tip' }, 'Tap your things to play with them! Tap a + to decorate.'),
+    h('button', { class: 'vanity-card', onclick: () => { play('tap'); go('#/vanity'); } },
+      vanityScene(state.beauty.vanity || 'cozy', true),
+      h('span', {}, h('b', {}, '🪞 My Vanity'), h('small', {}, `${beautyCount()} of ${BEAUTY.length} beauty treasures`)), h('span', { class: 'bb-go' }, '›')),
     h('div', { class: 'slot-row' }, HOME_SLOTS.map((s) => {
       const owned = CATALOG.filter((i) => i.slot === s.slot && owns(i.id));
       return h('button', { class: 'slot-pick', onclick: () => pickFor(s, owned, main) }, h('span', { class: 'tab-e' }, it(s.slot)?.e || s.e), s.name, h('small', {}, `${owned.length} owned`));

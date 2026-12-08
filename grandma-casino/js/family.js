@@ -175,6 +175,7 @@ function dashboard(main) {
       stat('Bonus games', fmt(st.features)),
       stat('Jackpots', fmt(st.jackpots)),
       stat('Solitaire wins', `${st.solWon} of ${st.solPlayed}`),
+      stat('Beauty treasures', `${(state.beauty?.owned || []).length}`),
       stat('Word Search solved', `${st.wordWon || 0} of ${st.wordPlayed || 0}`),
       stat('Best solitaire', st.solBestSeconds ? `${Math.floor(st.solBestSeconds / 60)}:${String(st.solBestSeconds % 60).padStart(2, '0')}` : '—'),
       stat('Daily streak', `${state.daily.streak} day${state.daily.streak === 1 ? '' : 's'}`),
