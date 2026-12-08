@@ -32,6 +32,20 @@ document.addEventListener('equip', renderHeader);
 
 renderRoute();
 
+// Ask the browser to keep her saved progress for good (not clear it to save space).
+try {
+  navigator.storage?.persist?.();
+} catch (e) {
+  /* ignore */
+}
+// Coming back to the app on a new day: refresh the lobby so today's note shows up.
+let lastDay = new Date().toDateString();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || new Date().toDateString() === lastDay) return;
+  lastDay = new Date().toDateString();
+  if ((location.hash || '#/lobby') === '#/lobby') renderRoute();
+});
+
 loadFamily().then(() => {
   if (!state.name && unreadMessages().length === 0) return;
 });

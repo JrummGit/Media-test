@@ -5,8 +5,16 @@ import { h, fmt, short, modal, toast, go, backBar, coinIcon } from './ui.js';
 import { play } from './audio.js';
 import { confetti, coinShower, flyCoins } from './fx.js';
 import { MACHINES } from './slots/machines.js';
+import { dailyNotes, DEFAULT_SENDERS } from './daily-notes.js';
 
-export const family = { grandmaName: '', pin: '1234', messages: [] };
+export const family = { grandmaName: '', pin: '1234', messages: [], fileMessages: [], dailyOn: true, senders: DEFAULT_SENDERS };
+
+/** Messages from family.json plus the automatic daily notes, oldest first. */
+export function refreshMessages() {
+  const daily = family.dailyOn ? dailyNotes(family.senders) : [];
+  family.messages = [...family.fileMessages, ...daily].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+}
+refreshMessages();
 
 export async function loadFamily() {
   try {
@@ -15,7 +23,11 @@ export async function loadFamily() {
     const data = await r.json();
     family.grandmaName = data.grandmaName || '';
     family.pin = String(data.familyPin || '1234');
-    family.messages = (data.messages || []).filter((m) => m && m.id && m.text);
+    family.fileMessages = (data.messages || []).filter((m) => m && m.id && m.text);
+    family.dailyOn = data.dailyNotes !== false;
+    const fam = (data.dailyFamily || []).filter((p) => p && p.name);
+    if (fam.length) family.senders = fam;
+    refreshMessages();
     dispatchEvent(new Event('family-loaded'));
   } catch (e) {
     console.warn('family.json not loaded', e);

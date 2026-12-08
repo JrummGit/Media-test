@@ -4,7 +4,7 @@ import { h, fmt, short, go, modal, coinIcon, toast } from './ui.js';
 import { play } from './audio.js';
 import { MACHINES } from './slots/machines.js';
 import { dailyReady, claimDaily, streakDay, hourlyLeft, claimHourly } from './rewards.js';
-import { family, unreadMessages, openMessage } from './family.js';
+import { family, unreadMessages, openMessage, refreshMessages } from './family.js';
 import { flyCoins } from './fx.js';
 import { bulbs, gold, rays, chestSVG } from './glitz.js';
 import { ensureMissions, missionsReady, missionsDone } from './missions.js';
@@ -26,6 +26,7 @@ export function renderLobby(main) {
 
   function draw() {
     wrap.innerHTML = '';
+    refreshMessages(); // a new day brings a new note
     // ---- marquee sign with the growing Grand Jackpot ----
     const jpNum = h('span', { class: 'jp-digits' }, fmt(state.jackpot.grand));
     const hero = h('div', { class: 'hero' },

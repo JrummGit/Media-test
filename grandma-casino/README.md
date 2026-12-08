@@ -41,7 +41,15 @@ The machines are tuned to pay back a little more than she bets (about 105–108%
 
 **For the family.**
 - **Messages & gifts:** messages you add to `family.json` pop up as an envelope when she opens the app, with an optional coin gift.
+- **A daily love note:** every morning a new note lands in her mailbox from a different family member, taking turns (Shell, Jeff, Jordan, Lex, Rachel, Lori, Joey), each with a coin gift. The notes are written into the app (`js/daily-notes.js`), so they arrive automatically with nothing to send. If she misses a few days, the notes wait for her (up to a week). Set the people, their order and what each one calls her in `dailyFamily` in `family.json`. Set `"dailyNotes": false` to turn them off. Messages you write yourself in `messages` still arrive as well.
 - **Family Corner:** tap her picture (top left), then 🔒 Family Corner at the bottom. The PIN is set in `family.json` (default `1234`). It shows when she last played, minutes played per day for the last 14 days, her level, biggest win, favorite machine, solitaire record and more. From there you can also give coins, change her name, text size (up to "Huge"), sound and auto-spin, turn on a gentle break reminder, back up or restore her progress, or erase everything.
+
+## Her progress
+
+Her coins, level, purchases, home, missions and stats are saved on her phone after every action. They're still there when she closes the app or restarts the phone. To keep them safe:
+- **Add it to her Home Screen** (see below) and open it from that icon. Safari can clear saved data for websites that aren't opened for a few weeks, but Home Screen apps are kept.
+- Progress lives on that one phone, in that one browser. Clearing Safari's history and website data erases it, and a new phone starts fresh.
+- **Back it up:** Family Corner → Backup gives you a code. Save it somewhere (a text to yourself is fine). Restore pastes it back on any phone.
 
 ## Sending Grandma a message
 

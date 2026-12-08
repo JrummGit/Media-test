@@ -1,6 +1,16 @@
 {
   "grandmaName": "Grandma",
   "familyPin": "1234",
+  "dailyNotes": true,
+  "dailyFamily": [
+    { "name": "Shell", "calls": "Mom" },
+    { "name": "Jeff", "calls": "Mom" },
+    { "name": "Jordan", "calls": "Grandma" },
+    { "name": "Lex", "calls": "Grandma" },
+    { "name": "Rachel", "calls": "Mom" },
+    { "name": "Lori", "calls": "Mom" },
+    { "name": "Joey", "calls": "Great-Grandma" }
+  ],
   "messages": [
     {
       "id": "welcome",
