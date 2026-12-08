@@ -7,7 +7,7 @@
     { "name": "Jeff", "calls": "Mom" },
     { "name": "Jordan", "calls": "Grandma", "voices": ["voice/jordan-1.m4a"] },
     { "name": "Lex", "calls": "Grandma" },
-    { "name": "Rachel", "calls": "Grandma" },
+    { "name": "Rachel", "calls": "Grandma", "voices": ["voice/rachel-1.m4a"] },
     { "name": "Lori", "calls": "Mom" },
     { "name": "Joey", "calls": "Gigi" }
   ],
