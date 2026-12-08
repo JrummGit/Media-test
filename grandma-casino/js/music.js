@@ -320,6 +320,14 @@ function applyVolume() {
 }
 export const refreshMusic = applyVolume;
 
+/** Turn the music almost all the way down (while a voice message plays), then back up. */
+export function hush(on) {
+  if (!bus) return;
+  if (!on) return applyVolume();
+  bus.gain.cancelScheduledValues(ctx.currentTime);
+  bus.gain.setTargetAtTime(MUSIC_VOL * 0.08, ctx.currentTime, 0.15);
+}
+
 onAudioReady((c, musicBus) => {
   ctx = c;
   bus = musicBus;

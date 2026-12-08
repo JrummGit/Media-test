@@ -40,6 +40,8 @@ function fresh() {
     },
     solitaireSave: null,
     wordSave: null,
+    art: { progress: {}, done: [] },
+    localMail: [],
     beauty: { owned: [], vanity: 'cozy', vanities: ['cozy'], buys: 0, sets: [] },
     baciDay: null,
   };

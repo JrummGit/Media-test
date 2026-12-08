@@ -147,6 +147,7 @@ const SOUNDS = {
     noise(0, 0.12, 0.12, 7000);
     noise(0.14, 0.3, 0.1, 6000);
   },
+  brush() { noise(0, 0.16, 0.16, 1500); tone(N(84), 0.02, 0.1, { type: 'sine', vol: 0.07, slide: 300 }); },
   pop() { tone(500, 0, 0.12, { type: 'sine', vol: 0.25, slide: 500 }); },
 };
 

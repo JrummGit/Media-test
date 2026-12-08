@@ -119,7 +119,9 @@ export function noteFor(date, senders = DEFAULT_SENDERS) {
     ? own[Math.floor(turn / 2) % own.length]
     : ANYONE[(((d * 13) % ANYONE.length) + ANYONE.length) % ANYONE.length];
   const gift = Math.round(((500_000 + (state.level || 1) * 60_000) * (1 + r())) / 50_000) * 50_000;
-  return { id: 'daily-' + date, from: s.name, date, text: text.replaceAll('{n}', s.calls || 'Grandma'), giftCoins: gift, daily: true };
+  // a voice clip from that person, if the family added some to family.json ("voices": [...])
+  const audio = s.voices && s.voices.length ? s.voices[turn % s.voices.length] : undefined;
+  return { id: 'daily-' + date, from: s.name, date, text: text.replaceAll('{n}', s.calls || 'Grandma'), giftCoins: gift, daily: true, audio };
 }
 
 /** Today's note plus any she missed in the last week (only since she started playing). */

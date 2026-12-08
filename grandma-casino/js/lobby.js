@@ -5,6 +5,7 @@ import { play } from './audio.js';
 import { MACHINES } from './slots/machines.js';
 import { dailyReady, claimDaily, streakDay, hourlyLeft, claimHourly } from './rewards.js';
 import { family, unreadMessages, openMessage, refreshMessages } from './family.js';
+import { voiceButton } from './voice.js';
 import { flyCoins } from './fx.js';
 import { bulbs, gold, rays, chestSVG } from './glitz.js';
 import { ensureMissions, missionsReady, missionsDone } from './missions.js';
@@ -135,14 +136,26 @@ export function renderLobby(main) {
       h('div', {}, h('div', { class: 'tile-name' }, 'Klondike Solitaire'), h('div', { class: 'tile-sub' }, `Win ${short(solReward())} coins a game!`)));
     bulbs(sol, { x: 12, y: 4, inset: 5 });
     wrap.append(sol);
+    const bj = h('button', { class: 'sol-tile bj-tile', onclick: () => { play('tap'); go('#/blackjack'); } },
+      h('div', { class: 'tile-sheen' }),
+      h('div', { class: 'sol-tile-cards' }, h('span', { class: 'mc' }, 'A♠'), h('span', { class: 'mc red' }, 'K♦')),
+      h('div', {}, h('div', { class: 'tile-name' }, 'Blackjack 21'), h('div', { class: 'tile-sub' }, 'Beat the dealer! Blackjack pays 3 to 2')));
+    bulbs(bj, { x: 12, y: 4, inset: 5 });
+    wrap.append(bj);
 
-    wrap.append(h('h2', { class: 'section' }, gold('WORD GAMES')));
+    wrap.append(h('h2', { class: 'section' }, gold('PUZZLES & ART')));
     const ws = h('button', { class: 'sol-tile word-tile', onclick: () => { play('tap'); go('#/words'); } },
       h('div', { class: 'tile-sheen' }),
       h('div', { class: 'word-tile-grid' }, ...'LUCKYWORD'.split('').map((ch, i) => h('span', { class: [0, 4, 8].includes(i) ? 'hl' : '' }, ch))),
       h('div', {}, h('div', { class: 'tile-name' }, 'Word Search'), h('div', { class: 'tile-sub' }, `Find the hidden words! Win ${short(wordReward())}+`)));
     bulbs(ws, { x: 12, y: 4, inset: 5 });
     wrap.append(ws);
+    const art = h('button', { class: 'sol-tile art-tile', onclick: () => { play('tap'); go('#/art'); } },
+      h('div', { class: 'tile-sheen' }),
+      h('div', { class: 'art-tile-pal' }, ...['#e0284f', '#ffc21a', '#5cbf4a', '#4a7bd4'].map((c, i) => h('span', { style: `background:${c}` }, String(i + 1)))),
+      h('div', {}, h('div', { class: 'tile-name' }, 'Art Room'), h('div', { class: 'tile-sub' }, 'Color by number and watch a picture appear! 🎨')));
+    bulbs(art, { x: 12, y: 4, inset: 5 });
+    wrap.append(art);
 
     if (family.messages.length) {
       wrap.append(h('button', { class: 'mailbox-link', onclick: () => go('#/mail') }, `💌 Family Mailbox (${family.messages.length})`));
@@ -174,6 +187,7 @@ export function renderMail(main) {
     wrap.append(h('div', { class: 'letter-card' },
       h('div', { class: 'letter-from' }, `From ${m.from}`, m.date ? h('small', {}, ' · ' + niceDate(m.date)) : null),
       h('div', { class: 'letter-text' }, m.text),
+      m.audio ? voiceButton(m) : null,
       m.giftCoins && !claimed
         ? h('button', { class: 'btn btn-gold', onclick: (e) => {
             state.mail.claimed.push(m.id);

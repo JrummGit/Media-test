@@ -1,6 +1,7 @@
 // Family features: messages & gifts (from family.json) and the PIN-protected Family Corner.
 import { state, save, addCoins, today, resetAll, exportCode, importCode, BETS } from './state.js';
 import { refreshMusic } from './music.js';
+import { voiceButton, stopVoice, recorderCard } from './voice.js';
 import { h, fmt, short, modal, toast, go, backBar, coinIcon } from './ui.js';
 import { play } from './audio.js';
 import { confetti, coinShower, flyCoins } from './fx.js';
@@ -12,7 +13,7 @@ export const family = { grandmaName: '', pin: '1234', messages: [], fileMessages
 /** Messages from family.json plus the automatic daily notes, oldest first. */
 export function refreshMessages() {
   const daily = family.dailyOn ? dailyNotes(family.senders) : [];
-  family.messages = [...family.fileMessages, ...daily].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  family.messages = [...family.fileMessages, ...daily, ...(state.localMail || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 }
 refreshMessages();
 
@@ -43,11 +44,13 @@ export async function openMessage(m) {
     h('div', { class: 'letter-env' }, '💌'),
     h('div', { class: 'letter-from' }, `A message from ${m.from}`),
     h('div', { class: 'letter-text' }, m.text),
+    m.audio ? voiceButton(m, { autoplay: true }) : null,
     m.giftCoins && !claimed ? h('div', { class: 'letter-gift' }, '🎁 ', m.from, ' sent you a gift!') : null,
   );
   confetti(60);
   const hasGift = m.giftCoins && !claimed;
   await modal(letter, { buttons: [{ label: hasGift ? `🎁 Open gift` : 'Close', value: true }], className: 'modal-letter' });
+  stopVoice();
   if (!state.mail.read.includes(m.id)) state.mail.read.push(m.id);
   if (hasGift) {
     state.mail.claimed.push(m.id);
@@ -176,6 +179,8 @@ function dashboard(main) {
       stat('Jackpots', fmt(st.jackpots)),
       stat('Solitaire wins', `${st.solWon} of ${st.solPlayed}`),
       stat('Beauty treasures', `${(state.beauty?.owned || []).length}`),
+      stat('Blackjack hands won', `${st.bjWins || 0} of ${st.bjHands || 0} (${st.bjBlackjacks || 0} blackjacks)`),
+      stat('Paintings finished', `${st.artDone || 0}`),
       stat('Word Search solved', `${st.wordWon || 0} of ${st.wordPlayed || 0}`),
       stat('Best solitaire', st.solBestSeconds ? `${Math.floor(st.solBestSeconds / 60)}:${String(st.solBestSeconds % 60).padStart(2, '0')}` : '—'),
       stat('Daily streak', `${state.daily.streak} day${state.daily.streak === 1 ? '' : 's'}`),
@@ -231,6 +236,8 @@ function dashboard(main) {
 }`),
     h('p', { class: 'fam-small' }, `${family.messages.length} message(s) loaded · ${state.mail.read.length} read`),
   ));
+
+  wrap.append(recorderCard(family.senders, () => refreshMessages()));
 
   // Backup
   wrap.append(h('div', { class: 'fam-card' },

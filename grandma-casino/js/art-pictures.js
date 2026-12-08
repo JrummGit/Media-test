@@ -1,0 +1,187 @@
+// Color-by-number pictures. Each letter in the grid is a color from that picture's palette.
+// Palette order sets the numbers (first color is 1).
+
+export const PICTURES = [
+  {
+    id: 'heart', name: 'Sweetheart', level: 1,
+    palette: [['a', '#ffe3ec', 'Blush'], ['r', '#e0284f', 'Ruby'], ['p', '#ff9ec0', 'Pink']],
+    grid: [
+      'aaaaaaaaaaaa',
+      'aaaaaaaaaaaa',
+      'aarrraarrraa',
+      'arrprrrrrrra',
+      'arpprrrrrrra',
+      'arrrrrrrrrra',
+      'arrrrrrrrrra',
+      'aarrrrrrrraa',
+      'aaarrrrrraaa',
+      'aaaarrrraaaa',
+      'aaaaarraaaaa',
+      'aaaaaaaaaaaa',
+    ],
+  },
+  {
+    id: 'teacup', name: 'Afternoon Tea', level: 1,
+    palette: [['b', '#fff4dc', 'Cream'], ['w', '#ffffff', 'White'], ['l', '#4a7bd4', 'Blue'], ['t', '#9a5a2a', 'Tea'], ['s', '#e0b040', 'Gold'], ['k', '#c9c9d6', 'Steam']],
+    grid: [
+      'bbbbbkbbbkbbbb',
+      'bbbbkbbbkbbbbb',
+      'bbbbbkbbbkbbbb',
+      'bbbbbbbbbbbbbb',
+      'bwwwwwwwwwwbbb',
+      'bwttttttttwbbb',
+      'bwwwwwwwwwwwwb',
+      'blllllllllwbwb',
+      'bwwwwwwwwwwbwb',
+      'bbwwwwwwwwwwwb',
+      'bbbwwwwwwwwbbb',
+      'bssssssssssssb',
+      'bbssssssssssbb',
+      'bbbbbbbbbbbbbb',
+    ],
+  },
+  {
+    id: 'rose', name: 'Garden Rose', level: 2,
+    palette: [['c', '#fff8ec', 'Ivory'], ['r', '#e0284f', 'Rose Red'], ['d', '#8e1030', 'Deep Red'], ['s', '#2e8b3e', 'Stem'], ['l', '#7cd36b', 'Leaf'], ['p', '#c8743c', 'Clay Pot']],
+    grid: [
+      'cccccccccccccccc',
+      'cccccrrrrrcccccc',
+      'ccccrrdrrdrrcccc',
+      'cccrrdrrrrdrrccc',
+      'cccrdrrddrrdrccc',
+      'cccrdrdrrdrdrccc',
+      'cccrrdrrrrdrrccc',
+      'ccccrrddddrrcccc',
+      'cccccrrrrrrccccc',
+      'cccccccscccccccc',
+      'cccclllscccccccc',
+      'cccccllscccccccc',
+      'cccccccslllccccc',
+      'cccccccsllcccccc',
+      'ccccppppppppcccc',
+      'cccccppppppccccc',
+    ],
+  },
+  {
+    id: 'cottage', name: 'Cozy Cottage', level: 3,
+    palette: [['s', '#bfe6ff', 'Sky'], ['r', '#c0392b', 'Roof'], ['y', '#ffe9a8', 'Walls'], ['b', '#5aa9e6', 'Window'], ['d', '#7a4a24', 'Door'], ['k', '#8a8a99', 'Chimney'], ['g', '#5cbf4a', 'Grass'], ['f', '#ff7eb6', 'Flowers']],
+    grid: [
+      'ssssssssssskssss',
+      'ssssssssssskssss',
+      'sssssssrrsskssss',
+      'ssssssrrrrskssss',
+      'sssssrrrrrrkssss',
+      'ssssrrrrrrrrssss',
+      'sssrrrrrrrrrrsss',
+      'ssrrrrrrrrrrrrss',
+      'sssyyyyyyyyyysss',
+      'sssybbyyyybbysss',
+      'sssybbyddybbysss',
+      'sssyyyyddyyyysss',
+      'sssyyyyddyyyysss',
+      'gggyyyyddyyyyggg',
+      'gggggggggggggggg',
+      'gfgggfggggfgggfg',
+    ],
+  },
+  {
+    id: 'sailboat', name: 'Sailing Away', level: 4,
+    palette: [['s', '#cdeeff', 'Sky'], ['y', '#ffd34d', 'Sun'], ['w', '#ffffff', 'Sail'], ['r', '#e04848', 'Red Sail'], ['h', '#8a5428', 'Wood'], ['b', '#2f7fd6', 'Sea'], ['d', '#16488f', 'Waves']],
+    grid: [
+      'ssssssshssssyyys',
+      'sssssswhssssyyys',
+      'ssssswwhssssssss',
+      'sssswwwhrsssssss',
+      'sssswwwhrrssssss',
+      'ssswwwwhrrrsssss',
+      'ssswwwwhrrrrssss',
+      'sswwwwwhrrrrrsss',
+      'sswwwwwhrrrrrrss',
+      'swwwwwwhssssssss',
+      'ssssssshssssssss',
+      'shhhhhhhhhhhhhss',
+      'sshhhhhhhhhhhsss',
+      'bbbhhhhhhhhhbbbb',
+      'bdbbbdbbbbdbbbdb',
+      'bbbbbbbbbbbbbbbb',
+    ],
+  },
+  {
+    id: 'sevens', name: 'Lucky Sevens', level: 5,
+    palette: [['p', '#3a0f5c', 'Purple'], ['y', '#ffc21a', 'Gold'], ['w', '#ffffff', 'White'], ['r', '#e0102f', 'Cherry Red']],
+    grid: [
+      'pppppppppppppppp',
+      'yyyyyyyyyyyyyyyy',
+      'ywwwwwwwwwwwwwwy',
+      'ywrrrwwrrrwwrrry',
+      'ywwwrwwwwrwwwwry',
+      'ywwrwwwwrwwwwrwy',
+      'ywwrwwwwrwwwwrwy',
+      'ywwrwwwwrwwwwrwy',
+      'ywwwwwwwwwwwwwwy',
+      'yyyyyyyyyyyyyyyy',
+      'pppppyyyyyyppppp',
+      'ppppyyyyyyyypppp',
+      'pppppppppppppppp',
+    ],
+  },
+  {
+    id: 'tree', name: 'Christmas Tree', level: 6,
+    palette: [['n', '#1b2a5c', 'Night'], ['y', '#ffd34d', 'Star'], ['g', '#2e9b4a', 'Pine'], ['d', '#1c6b33', 'Dark Pine'], ['r', '#e0284f', 'Red Ball'], ['o', '#ffb030', 'Gold Ball'], ['t', '#7a4a24', 'Trunk'], ['w', '#f4f8ff', 'Snow']],
+    grid: [
+      'nnnnnnnyynnnnnnn',
+      'nnnnnnyyyynnnnnn',
+      'nnnnnnnggnnnnnnn',
+      'nnnnnnggggnnnnnn',
+      'nnnnngrgggdnnnnn',
+      'nnnnggggggggnnnn',
+      'nnnnngggoggnnnnn',
+      'nnnnggdggggrgnnn',
+      'nnnggggggggggnnn',
+      'nnggrggggoggggnn',
+      'nnnnggggggggnnnn',
+      'nnnggoggggrgggnn',
+      'nnggggggggggggnn',
+      'nggrggggggggoggn',
+      'wwwwwwwttwwwwwww',
+      'wwwwwwwwwwwwwwww',
+    ],
+  },
+  {
+    id: 'pup', name: 'Happy Pup', level: 7,
+    palette: [['b', '#d9f2e6', 'Mint'], ['w', '#ffffff', 'White Fur'], ['k', '#2b2b2b', 'Black'], ['p', '#ff8fa8', 'Tongue'], ['o', '#ff8c2a', 'Bandana'], ['e', '#5aa9e6', 'Blue Eye'], ['n', '#8a5428', 'Brown Eye']],
+    grid: [
+      'bbbbbbbbbbbbbbbb',
+      'bbkkbbbbbbbbkkbb',
+      'bkkkwwwwwwwwkkkb',
+      'bkkwwwwwwwwwwkkb',
+      'bkwwwwwwwwwwwwkb',
+      'bbwwewwwwwwnwwbb',
+      'bbwwwwwwwwwwwwbb',
+      'bbwwwwwkkwwwwwbb',
+      'bbwwwwwkkwwwwwbb',
+      'bbwwwkwwwwkwwwbb',
+      'bbwwwwkkkkwwwwbb',
+      'bbbwwwwppwwwwbbb',
+      'bbbbwwwppwwwbbbb',
+      'bbbooooooooobbbb',
+      'bbbbooooooobbbbb',
+      'bbbbbbooobbbbbbb',
+    ],
+  },
+];
+
+/** Check every picture is a proper rectangle using only its own colors (used by the test tool). */
+export function checkPictures() {
+  const problems = [];
+  for (const p of PICTURES) {
+    const w = p.grid[0].length;
+    const keys = new Set(p.palette.map((x) => x[0]));
+    p.grid.forEach((row, r) => {
+      if (row.length !== w) problems.push(`${p.id} row ${r} has ${row.length} cells, expected ${w}`);
+      for (const ch of row) if (!keys.has(ch)) problems.push(`${p.id} row ${r} uses unknown color "${ch}"`);
+    });
+    for (const k of keys) if (!p.grid.some((row) => row.includes(k))) problems.push(`${p.id} never uses color "${k}"`);
+  }
+  return problems;
+}

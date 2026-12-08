@@ -13,6 +13,8 @@ const POOL = [
   { type: 'bigWin', e: '🤩', goals: [1, 2], text: (g) => `Get ${g} BIG WIN${g > 1 ? 's' : ''} or better` },
   { type: 'solWin', e: '🃏', goals: [1, 2], text: (g) => `Win ${g} game${g > 1 ? 's' : ''} of Solitaire` },
   { type: 'wordWin', e: '🔤', goals: [1, 2], text: (g) => `Solve ${g} Word Search puzzle${g > 1 ? 's' : ''}` },
+  { type: 'artDone', e: '🎨', goals: [1], text: () => 'Finish a painting in the Art Room' },
+  { type: 'bjWin', e: '♠️', goals: [3, 5, 8], text: (g) => `Win ${g} hands of Blackjack` },
   { type: 'machines', e: '🎡', goals: [2, 3], text: (g) => `Play ${g} different slot machines` },
   { type: 'bet', e: '🪙', goals: [50, 100, 200], text: (g) => `Bet a total of ${short(g * baseBet())} coins` },
 ];
@@ -69,6 +71,12 @@ onTrack((type, data) => {
     if (type === 'bigWin' && m.type === 'bigWin') m.progress++;
     if (type === 'solWin' && m.type === 'solWin') m.progress++;
     if (type === 'wordWin' && m.type === 'wordWin') m.progress++;
+    if (type === 'artDone' && m.type === 'artDone') m.progress++;
+    if (type === 'bjHand') {
+      if (m.type === 'bjWin' && data.net > 0) m.progress++;
+      if (m.type === 'bet') m.progress += data.bet / baseBet();
+      if (m.type === 'winCoins') m.progress += (data.win || 0) / baseBet();
+    }
     if (m.progress !== before) {
       changed = true;
       m.progress = Math.min(m.goal, m.progress);

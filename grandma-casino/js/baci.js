@@ -140,7 +140,7 @@ onTrack((type, data) => {
     }
   } else if (type === 'bigWin' && Math.random() < 0.6) baciSay(pick(LINES.bigWin)(), { wait: 800 });
   else if (type === 'feature' && Math.random() < 0.4) baciSay(pick(LINES.feature)(), { wait: 400 });
-  else if (type === 'solWin' || type === 'wordWin') baciSay(pick(LINES.smart)(), { wait: 600, force: true });
+  else if (type === 'solWin' || type === 'wordWin' || type === 'artDone') baciSay(pick(LINES.smart)(), { wait: 600, force: true });
   else if (type === 'levelUp') baciSay(pick(LINES.levelUp)(), { wait: 600, force: true });
 });
 
