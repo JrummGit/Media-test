@@ -395,8 +395,10 @@ export function renderSlots(main, id) {
   async function runWalk(step) {
     await wait(800);
     clearWins();
+    // Float the message over the jackpot row so the machine doesn't shift down mid-respin
+    if (jackpotBar) { banner.classList.add('float'); banner.style.top = jackpotBar.offsetTop + 'px'; banner.style.height = jackpotBar.offsetHeight + 'px'; }
     banner.classList.remove('quiet');
-    banner.textContent = '🐢 Walking wilds! The turtles swim left for a FREE respin';
+    banner.textContent = '🐢 FREE respin! The turtles swim left';
     for (let r = 0; r < m.reels; r++)
       for (let row = 0; row < m.rows; row++) if (isWild(m, current[r][row]) && r > 0) cellAt(r, row)?.classList.add('walk');
     play('pop');
@@ -505,6 +507,8 @@ export function renderSlots(main, id) {
     if (play1.steps.length > 1) {
       banner.textContent = m.blurb;
       banner.classList.add('quiet');
+      banner.classList.remove('float');
+      banner.style.top = banner.style.height = '';
       if (play1.total > res.total) {
         winLabel.textContent = 'TOTAL WIN';
         countUp(winNum, 0, play1.total, 600);

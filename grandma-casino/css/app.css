@@ -1551,3 +1551,6 @@ body.in-game .baci-pop { opacity: .97; }
 .theme-world .btn-spin { background: radial-gradient(circle at 35% 30%, #e8f8ff, #2f8fe0 40%, #0a3a8a); box-shadow: 0 0 0 5px #d9b36a, 0 0 0 8px #2a1006, 0 7px 0 8px #2a1006, 0 0 30px 10px #4fb3ff66; }
 .theme-world .btn-spin::after { border-color: #d9b36a; }
 .theme-world .spin-txt { -webkit-text-stroke: 1px #0a2a6b; text-shadow: 0 3px 0 #0a2a6b; }
+/* Walking-wild message floats over the jackpot row instead of pushing the machine down */
+.slots .feature-banner.float { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); margin: 0; min-height: 0; background: linear-gradient(90deg, #0a5a7a, #0e7c8c); border-color: #fff; color: #fff; font-size: .95rem; white-space: nowrap; box-shadow: 0 4px 14px #0008; }
+.slots .feature-banner.float.quiet { opacity: 0; }
