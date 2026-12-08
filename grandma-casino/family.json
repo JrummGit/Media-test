@@ -3,8 +3,8 @@
   "familyPin": "1234",
   "dailyNotes": true,
   "dailyFamily": [
-    { "name": "Shell", "calls": "Mom" },
-    { "name": "Jeff", "calls": "Mom" },
+    { "name": "Shell", "calls": "Mom", "voices": ["voice/shell-1.m4a"] },
+    { "name": "Jeff", "calls": "Mom", "voices": ["voice/jeff-1.m4a"] },
     { "name": "Jordan", "calls": "Grandma", "voices": ["voice/jordan-1.m4a"] },
     { "name": "Lex", "calls": "Grandma" },
     { "name": "Rachel", "calls": "Grandma", "voices": ["voice/rachel-1.m4a"] },
