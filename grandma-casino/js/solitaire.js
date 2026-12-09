@@ -67,10 +67,13 @@ export function renderSolitaire(main) {
 
   // slots (empty pile outlines)
   const slots = [];
+  let lastStockAt = 0;
   function buildSlots() {
     slots.forEach((s) => s.remove());
     slots.length = 0;
-    const stockSlot = h('div', { class: 'slot stock-slot', onclick: () => onStock() }, '↻');
+    // On iPhone, tapping the last deck card moves it away and the phone then sends a click to the empty
+    // deck spot under her finger, which would flip the pile straight back over. Ignore that echo.
+    const stockSlot = h('div', { class: 'slot stock-slot', onclick: () => { if (Date.now() - lastStockAt > 600) onStock(); } }, '↻');
     slots.push(stockSlot);
     for (let s = 0; s < 4; s++) slots.push(h('div', { class: 'slot found-slot' + (s === 1 || s === 2 ? ' red' : '') }, R.SUITS[s]));
     for (let c = 0; c < 7; c++) slots.push(h('div', { class: 'slot tab-slot' }, 'K'));
@@ -171,6 +174,7 @@ export function renderSolitaire(main) {
   }
 
   function onStock() {
+    lastStockAt = Date.now();
     if (!g.stock.length && !g.waste.length) return;
     snapshot();
     const r = R.draw(g);
