@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessFormat, inventoryTable, saleLines, salesTable, toCsv, type EtsyListing, type EtsyReceipt } from "@/lib/sheet";
+import { decodeEntities, guessFormat, inventoryTable, saleLines, salesTable, toCsv, type EtsyListing, type EtsyReceipt } from "@/lib/sheet";
 
 const usd = (cents: number) => ({ amount: cents, divisor: 100, currency_code: "USD" });
 const ts = (iso: string) => Date.parse(iso) / 1000;
@@ -77,6 +77,12 @@ describe("guessFormat", () => {
     expect(guessFormat("Nevermind", ["cd", "grunge"])).toBe("cd");
     expect(guessFormat("Thriller Cassette Tape")).toBe("cassette");
     expect(guessFormat("Mystery box")).toBe("");
+  });
+});
+
+describe("decodeEntities", () => {
+  it("turns Etsy's escaped titles back into text", () => {
+    expect(decodeEntities("Don&#39;t Stop Believin&#39; &amp; Open Arms &quot;Live&quot; &#x2014; &bogus;")).toBe(`Don't Stop Believin' & Open Arms "Live" — &bogus;`);
   });
 });
 

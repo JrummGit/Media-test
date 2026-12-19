@@ -48,6 +48,18 @@ const dollars = (m: Money | null | undefined) => (m && m.divisor ? m.amount / m.
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const day = (ts?: number | null) => (ts ? new Date(ts * 1000).toISOString().slice(0, 10) : "");
 
+/** Etsy sends titles HTML-escaped ("Don&#39;t"). */
+export function decodeEntities(s: string): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code: string) => {
+    if (code[0] === "#") {
+      const n = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+    }
+    return named[code.toLowerCase()] ?? m;
+  });
+}
+
 const STATUS: Record<string, string> = {
   active: "Active",
   draft: "Draft",
@@ -112,7 +124,7 @@ export function saleLines(receipts: EtsyReceipt[], costPerItem: number): SaleLin
         order: r.receipt_id,
         status: r.status.replace(/^\w/, (c) => c.toUpperCase()),
         listingId: t.listing_id ?? "",
-        item: t.title ?? "",
+        item: decodeEntities(t.title ?? ""),
         quantity: qty,
         unitPrice: round2(unit),
         itemTotal,
@@ -181,11 +193,12 @@ export function inventoryTable(listings: EtsyListing[], sales: SaleLine[], costP
   const rows = [...listings]
     .sort((a, b) => (b.original_creation_timestamp ?? b.created_timestamp ?? 0) - (a.original_creation_timestamp ?? a.created_timestamp ?? 0))
     .map((l) => {
-      const f = formats.get(l.listing_id) || guessFormat(l.title, l.tags);
+      const title = decodeEntities(l.title);
+      const f = formats.get(l.listing_id) || guessFormat(title, l.tags);
       const s = sold.get(l.listing_id);
       return [
         l.listing_id,
-        l.title,
+        title,
         f ? FORMAT_NAME[f] : "",
         STATUS[l.state] ?? l.state,
         round2(dollars(l.price)),
