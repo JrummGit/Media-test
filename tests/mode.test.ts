@@ -19,7 +19,7 @@ describe("shop mode", () => {
   });
 
   it("keeps only the back room, sign-in and Etsy connection open", () => {
-    for (const p of ["/admin", "/admin/listings/new", "/admin/settings", "/auth/callback", "/api/etsy/connect", "/api/etsy/callback", "/api/sheet/sales.csv"])
+    for (const p of ["/admin", "/admin/listings/new", "/admin/settings", "/auth/callback", "/api/etsy/connect", "/api/etsy/callback", "/api/sheet/sales.csv", "/api/keepalive"])
       expect(isBackRoomPath(p), p).toBe(true);
     for (const p of ["/", "/vhs", "/item/neon-drive-1987", "/api/checkout", "/api/stripe/webhook", "/administrator", "/api/etsyx"])
       expect(isBackRoomPath(p), p).toBe(false);

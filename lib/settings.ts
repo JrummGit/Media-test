@@ -40,3 +40,19 @@ export async function sheetTokenMatches(given: string | null): Promise<boolean> 
   if (!want || want.length !== given.length) return false;
   return timingSafeEqual(Buffer.from(want), Buffer.from(given));
 }
+
+/** Listing pairs marked "not the same item" on the dashboard. */
+export async function getDismissedDuplicates(): Promise<Set<string>> {
+  const { data } = await serviceDb().from("shop_settings").select("dismissed_duplicates").eq("id", 1).maybeSingle();
+  return new Set<string>(data?.dismissed_duplicates ?? []);
+}
+
+export async function dismissDuplicate(key: string): Promise<boolean> {
+  if (!/^\d+-\d+$/.test(key)) return false;
+  const current = await getDismissedDuplicates();
+  current.add(key);
+  const { error } = await serviceDb()
+    .from("shop_settings")
+    .upsert({ id: 1, dismissed_duplicates: [...current].slice(-500) });
+  return !error;
+}

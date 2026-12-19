@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { autofillListing, createImageUpload, deleteListing, saveListing, sendToEtsy } from "@/app/admin/actions";
+import { autofillListing, createImageUpload, deleteListing, findOnEtsy, saveListing, sendToEtsy, type SimilarListing } from "@/app/admin/actions";
 import { FlipCase } from "@/components/inspector/FlipCase";
 import type { AdminItem } from "@/lib/admin-data";
 import type { AutofillResult } from "@/lib/autofill-shape";
@@ -64,6 +64,8 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
   const [etsyTags, setEtsyTags] = useState(item?.etsyTags.join(", ") ?? "");
   const [filling, startFill] = useTransition();
   const [fill, setFill] = useState<{ error?: string; result?: AutofillResult } | null>(null);
+  const [checking, startCheck] = useTransition();
+  const [similar, setSimilar] = useState<{ title: string; matches: SimilarListing[] } | null>(null);
   // Set once "Save + send to Etsy" saves a new listing, so later saves update it.
   const [savedId, setSavedId] = useState(item?.id);
   const [etsy, setEtsy] = useState<{ error?: string; url?: string; warning?: string } | null>(null);
@@ -116,8 +118,41 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
       setEtsyTags(r.etsyTags.join(", "));
       setErrors({});
       setFill({ result: r });
+      if (etsyReady && r.title) checkEtsy(r.title, r.format);
     });
   }
+
+  /** Looks for the same item already in the Etsy shop, under any title. */
+  function checkEtsy(forTitle = title, forFormat: Format = format) {
+    if (!forTitle.trim()) return;
+    startCheck(async () => setSimilar({ title: forTitle, matches: await findOnEtsy(forTitle, forFormat) }));
+  }
+
+  const STATE_LABEL: Record<string, string> = { active: "Active", draft: "Draft", sold_out: "Sold out", expired: "Expired", inactive: "Inactive" };
+  const similarBox = similar && (
+    similar.matches.length > 0 ? (
+      <div className="rounded-md border border-mustard/50 bg-mustard/10 p-3 text-sm">
+        <p className="font-semibold text-mustard">You may already have this on Etsy:</p>
+        <ul className="mt-1 space-y-1">
+          {similar.matches.map((m) => (
+            <li key={m.editUrl}>
+              <a href={m.editUrl} target="_blank" rel="noreferrer" className="underline">{m.title}</a>{" "}
+              <span className="text-cream-dim">
+                · {STATE_LABEL[m.state] ?? m.state}
+                {m.state === "active" || m.state === "draft" ? `, ${m.quantity} in stock` : ""} · ${m.price.toFixed(2)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-xs text-cream-dim">
+          If it&apos;s the same edition, add 1 to that listing&apos;s quantity in Etsy instead of making a new one. Sold-out
+          matches show what you got for it last time.
+        </p>
+      </div>
+    ) : (
+      <p className="text-xs text-cream-dim">✓ Nothing like “{similar.title}” in your Etsy shop.</p>
+    )
+  );
 
   const etsyId = item?.etsyListingId && /^\d+$/.test(item.etsyListingId) ? item.etsyListingId : null;
 
@@ -291,6 +326,8 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
                   </ul>
                 </div>
               )}
+              {checking && <p className="text-xs text-cream-dim">Checking your Etsy shop for this title…</p>}
+              {!checking && similarBox}
             </div>
           )}
         </div>
@@ -300,6 +337,19 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
             <label className={label} htmlFor="title">Title</label>
             <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
             {err("title")}
+            {etsyReady && (
+              <div className="mt-2 space-y-2">
+                {!fill?.result && !checking && similarBox}
+                <button
+                  type="button"
+                  onClick={() => checkEtsy()}
+                  disabled={checking || !title.trim()}
+                  className="text-xs text-teal underline disabled:opacity-50"
+                >
+                  {checking ? "Checking Etsy…" : "Check Etsy for this title"}
+                </button>
+              </div>
+            )}
           </div>
           <div>
             <label className={label} htmlFor="creator">{format === "vhs" ? "Studio" : "Artist"}</label>

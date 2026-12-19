@@ -61,3 +61,35 @@ export function dashboardStats(listings: EtsyListing[], lines: SaleLine[], now =
     recent: lines.slice(0, 6),
   };
 }
+
+export interface SlowMover {
+  listing: EtsyListing;
+  /** Whole months since it was first listed. */
+  months: number;
+}
+
+export interface SlowMovers {
+  items: SlowMover[];
+  /** Renewal fees a year for the ones set to auto-renew: $0.20 every four months each. */
+  yearlyRenewals: number;
+}
+
+const DAY = 86_400_000;
+
+/** Active listings first listed 6+ months ago with no sale in the last 6 months, oldest first. */
+export function slowMovers(listings: EtsyListing[], lines: SaleLine[], now = new Date(), months = 6): SlowMovers {
+  const cutoff = now.getTime() - months * 30.44 * DAY;
+  const recentSale = new Set(
+    lines.filter((l) => counted(l) && new Date(`${l.orderDate}T00:00:00Z`).getTime() >= cutoff).map((l) => l.listingId),
+  );
+  const items = listings
+    .filter((l) => l.state === "active")
+    .flatMap((l) => {
+      const ts = l.original_creation_timestamp ?? l.created_timestamp;
+      if (!ts || ts * 1000 > cutoff || recentSale.has(l.listing_id)) return [];
+      return [{ listing: l, months: Math.floor((now.getTime() - ts * 1000) / (30.44 * DAY)) }];
+    })
+    .sort((a, b) => b.months - a.months);
+  const renewing = items.filter((i) => i.listing.should_auto_renew !== false).length;
+  return { items, yearlyRenewals: round2(renewing * 0.2 * 3) };
+}

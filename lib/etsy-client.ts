@@ -242,3 +242,13 @@ export async function listAllReceipts(): Promise<EtsyReceipt[]> {
 }
 
 export const etsyEditUrl = (listingId: number | string) => `https://www.etsy.com/your/shops/me/listing-editor/edit/${listingId}`;
+
+/**
+ * Uses the Etsy connection so it doesn't lapse: Etsy drops a connection
+ * that goes unused for 90 days. Returns false when no shop is connected.
+ */
+export async function touchConnection(): Promise<boolean> {
+  if (!etsyConfigured() || !(await getConnection())) return false;
+  await accessToken();
+  return true;
+}

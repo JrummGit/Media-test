@@ -11,5 +11,5 @@ export const etsyOnly = () => shopMode() === "etsy";
 
 /** Paths that stay open in Etsy-only mode: the back room, its sign-in link, the Etsy connection and the Google Sheets feed. */
 export function isBackRoomPath(pathname: string): boolean {
-  return /^\/(admin|auth|api\/etsy|api\/sheet)(\/|$)/.test(pathname);
+  return /^\/(admin|auth|api\/etsy|api\/sheet|api\/keepalive)(\/|$)/.test(pathname);
 }

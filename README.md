@@ -97,6 +97,15 @@ In Etsy-only mode, the back room opens on a dashboard read live from Etsy. It sh
 
 It also has buttons for **+ New listing** and your Google Sheet. Paste the sheet's address in Settings to link it. The listings list is under **LISTINGS**.
 
+- **Possible duplicates:** active or draft listings that look like the same item under different titles. "Not the same" hides a pair for good.
+- **Slow movers:** active listings with no sale in 6+ months, and what auto-renewing them costs ($0.20 every four months each).
+
+The new-listing form also checks the shop after autofill (or with **Check Etsy for this title**) and lists any listing that looks like the same item, including sold-out ones and what they sold for.
+
+### Staying awake
+
+`vercel.json` runs `/api/keepalive` once a day (Vercel Cron). It reads the database so the free Supabase project doesn't pause after a quiet week, and uses the Etsy connection so it doesn't lapse after 90 days. Set `CRON_SECRET` in Vercel to make the route answer only Vercel's own calls.
+
 ## Google Sheet (inventory and sales)
 
 **Settings → Google Sheet** gives two formulas. Paste them into cell A1 of an **Inventory** tab and a **Sales** tab in any Google Sheet. Google refreshes them about once an hour.

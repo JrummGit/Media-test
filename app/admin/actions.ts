@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { getAdminItem } from "@/lib/admin-data";
@@ -9,10 +9,12 @@ import { autofill, autofillConfigured, type AutofillRequest } from "@/lib/autofi
 import type { AutofillResult } from "@/lib/autofill-shape";
 import { sendShippedEmail } from "@/lib/email";
 import { buildEtsyDraft } from "@/lib/etsy";
-import { createDraftListing, disconnect, EtsyError, etsyConfigured, etsyEditUrl, uploadListingImage } from "@/lib/etsy-client";
+import { findSimilar, pairKey } from "@/lib/duplicates";
+import { createDraftListing, disconnect, EtsyError, etsyConfigured, etsyEditUrl, getConnection, listAllListings, uploadListingImage } from "@/lib/etsy-client";
+import { decodeEntities } from "@/lib/sheet";
 import { slugify, uniqueSlug, validateListing, type ListingInput } from "@/lib/listing";
 import { normalizeRules, type ListingRules } from "@/lib/rules";
-import { getRules, rotateSheetToken, saveRules } from "@/lib/settings";
+import { dismissDuplicate, getRules, rotateSheetToken, saveRules } from "@/lib/settings";
 import { serviceDb } from "@/lib/supabase/service";
 import { CONDITIONS, FORMATS, type ImageRole, type ItemStatus } from "@/lib/types";
 
@@ -161,6 +163,39 @@ export async function autofillListing(req: AutofillRequest): Promise<AutofillRes
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Autofill failed. Try again." };
   }
+}
+
+export interface SimilarListing {
+  title: string;
+  state: string;
+  quantity: number;
+  price: number;
+  editUrl: string;
+}
+
+/** Listings already in the Etsy shop that look like this item. Empty when Etsy isn't connected or can't be reached. */
+export async function findOnEtsy(title: string, format: string): Promise<SimilarListing[]> {
+  await requireAdmin();
+  if (!etsyConfigured() || !(await getConnection())) return [];
+  try {
+    const listings = await listAllListings();
+    return findSimilar(listings, String(title).slice(0, 300), FORMATS.includes(format as never) ? format : undefined).map((l) => ({
+      title: decodeEntities(l.title),
+      state: l.state,
+      quantity: l.quantity,
+      price: l.price.divisor ? l.price.amount / l.price.divisor : 0,
+      editUrl: etsyEditUrl(l.listing_id),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** Hides a "possible duplicates" pair on the dashboard. */
+export async function notDuplicates(a: number, b: number) {
+  await requireAdmin();
+  if (Number.isSafeInteger(a) && Number.isSafeInteger(b)) await dismissDuplicate(pairKey(a, b));
+  revalidatePath("/admin");
 }
 
 // ---- Settings ----------------------------------------------------------------

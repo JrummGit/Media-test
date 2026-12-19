@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EtsyListing, SaleLine } from "@/lib/sheet";
-import { dashboardStats } from "@/lib/stats";
+import { dashboardStats, slowMovers } from "@/lib/stats";
 
 const line = (o: Partial<SaleLine>): SaleLine => ({
   orderDate: "2026-12-10",
@@ -54,5 +54,35 @@ describe("dashboardStats", () => {
 
   it("handles January's last month", () => {
     expect(dashboardStats([], [line({ orderDate: "2026-12-31" })], new Date("2027-01-03T00:00:00Z")).lastMonth.orders).toBe(1);
+  });
+});
+
+describe("slow movers", () => {
+  const now = new Date("2026-12-19T12:00:00Z");
+  const ts = (iso: string) => Date.parse(iso) / 1000;
+  const listing = (id: number, listed: string, extra: Partial<EtsyListing> = {}): EtsyListing => ({
+    listing_id: id,
+    title: `Tape ${id}`,
+    state: "active",
+    quantity: 1,
+    price: { amount: 1000, divisor: 100 },
+    original_creation_timestamp: ts(listed),
+    ...extra,
+  });
+
+  it("lists active items 6+ months old with no recent sale, oldest first, and prices the renewals", () => {
+    const listings = [
+      listing(1, "2025-01-10T00:00:00Z"),
+      listing(2, "2026-03-01T00:00:00Z"),
+      listing(3, "2026-10-01T00:00:00Z"), // too new
+      listing(4, "2024-05-01T00:00:00Z", { should_auto_renew: false }),
+      listing(5, "2024-05-01T00:00:00Z", { state: "sold_out" }),
+      listing(6, "2024-05-01T00:00:00Z", { quantity: 3 }), // sold one last month
+    ];
+    const lines = [{ orderDate: "2026-11-20", listingId: 6, status: "Completed" }] as SaleLine[];
+    const slow = slowMovers(listings, lines, now);
+    expect(slow.items.map((i) => i.listing.listing_id)).toEqual([4, 1, 2]);
+    expect(slow.items[0].months).toBe(31);
+    expect(slow.yearlyRenewals).toBe(1.2); // two renewing listings × $0.60
   });
 });
