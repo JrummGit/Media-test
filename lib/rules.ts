@@ -21,6 +21,10 @@ export interface ListingRules {
   descriptionFooter: string;
   /** What a typical item costs the seller, for profit in the Google Sheet. */
   costPerItemCents: number;
+  /** Average postage the seller pays per order, subtracted from estimated profit. */
+  postageCentsPerOrder: number;
+  /** The seller's own Google Sheet, so the dashboard can link to it. */
+  sheetUrl: string;
   etsy: EtsyDefaults;
 }
 
@@ -41,10 +45,13 @@ export const DEFAULT_RULES: ListingRules = {
     "Friendly and short. Open with one line about what it is, then a short list: format, year, label or studio, catalog number if visible, condition. Mention anything a collector would care about. Don't invent facts you can't see.",
   descriptionFooter: "Ships within 2 business days, carefully packed. Please message me with any questions!",
   costPerItemCents: 150,
+  postageCentsPerOrder: 650,
+  sheetUrl: "",
   etsy: { shippingProfileId: perFormat(null), taxonomyId: perFormat(null), readinessStateId: null },
 };
 
 const text = (v: unknown, fallback: string, max = 4000) => (typeof v === "string" ? v.slice(0, max) : fallback);
+const cents = (v: unknown, fallback: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100_000 ? v : fallback);
 const id = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 
 /** Whatever is stored (or sent from the form), made safe and complete. */
@@ -60,10 +67,9 @@ export function normalizeRules(raw: unknown): ListingRules {
     titleStyle: text(r.titleStyle, DEFAULT_RULES.titleStyle),
     descriptionStyle: text(r.descriptionStyle, DEFAULT_RULES.descriptionStyle),
     descriptionFooter: text(r.descriptionFooter, DEFAULT_RULES.descriptionFooter),
-    costPerItemCents:
-      typeof r.costPerItemCents === "number" && Number.isInteger(r.costPerItemCents) && r.costPerItemCents >= 0 && r.costPerItemCents <= 100_000
-        ? r.costPerItemCents
-        : DEFAULT_RULES.costPerItemCents,
+    costPerItemCents: cents(r.costPerItemCents, DEFAULT_RULES.costPerItemCents),
+    postageCentsPerOrder: cents(r.postageCentsPerOrder, DEFAULT_RULES.postageCentsPerOrder),
+    sheetUrl: typeof r.sheetUrl === "string" && /^https:\/\/docs\.google\.com\/spreadsheets\/[\w\-/#?=&.%]+$/.test(r.sheetUrl.trim()) ? r.sheetUrl.trim() : "",
     etsy: { shippingProfileId: map(e.shippingProfileId), taxonomyId: map(e.taxonomyId), readinessStateId: id(e.readinessStateId) },
   };
 }

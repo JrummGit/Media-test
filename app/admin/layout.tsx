@@ -12,7 +12,8 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           Back room <span className="font-crt text-lg text-cream-dim">· staff only</span>
         </p>
         <nav className="flex gap-1 font-crt text-xl" aria-label="Admin">
-          <Link href="/admin" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">LISTINGS</Link>
+          {etsyOnly() && <Link href="/admin" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">DASHBOARD</Link>}
+          <Link href="/admin/listings" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">LISTINGS</Link>
           <Link href="/admin/listings/new" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">+ NEW</Link>
           {!etsyOnly() && <Link href="/admin/orders" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">ORDERS</Link>}
           <Link href="/admin/settings" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">SETTINGS</Link>

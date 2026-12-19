@@ -87,16 +87,26 @@ Notes:
 - Editing a listing here after it's on Etsy doesn't change the Etsy copy. Edit that one on Etsy.
 - Etsy access tokens refresh on their own. If the connection ever lapses (about 90 days unused), reconnect it in Settings.
 
+## Dashboard
+
+In Etsy-only mode, the back room opens on a dashboard read live from Etsy. It shows:
+- **What needs doing:** orders to ship, drafts waiting on Etsy, and items saved here but not sent.
+- **Sales:** this month against last month, and all time (sales, orders, items sold, estimated profit).
+- **Inventory:** active listings, stock value, sold out, and how many were listed this month.
+- **Recent sales.**
+
+It also has buttons for **+ New listing** and your Google Sheet. Paste the sheet's address in Settings to link it. The listings list is under **LISTINGS**.
+
 ## Google Sheet (inventory and sales)
 
 **Settings → Google Sheet** gives two formulas. Paste them into cell A1 of an **Inventory** tab and a **Sales** tab in any Google Sheet. Google refreshes them about once an hour.
 
 - **Inventory:** every Etsy listing (active, draft, sold out, expired), including ones made before this tool. Shows price, stock, units sold, revenue, cost and favorites.
-- **Sales:** one row per item sold, with estimated Etsy fees, your cost and estimated profit. Canceled and fully refunded orders count as zero.
+- **Sales:** one row per item sold, with estimated Etsy fees, your cost, estimated postage and estimated profit. Canceled and fully refunded orders count as zero.
 - **What it leaves out:** buyers' names and addresses are never included.
 
 Notes:
-- **Cost per item** (default $1.50) is set in Settings.
+- **Cost per item** (default $1.50) and **average postage per order** (default $6.50) are set in Settings. Postage comes off once per order. Shipping that buyers paid counts as income.
 - **Fees** are estimated with Etsy's standard US rates: 6.5% transaction fee, 3% + $0.25 payment processing, and the $0.20 renewal when an item sells. Offsite ads, currency conversion and other extras aren't included, so check exact fees in Etsy's Payment account.
 - **The feed links contain a secret.** Anyone with one can read the sheet's data. **Shared one by mistake?** in Settings makes new links, and the old ones stop working.
 - **Sales need an extra permission.** The feed needs Etsy's `transactions_r` permission. Connections made before it existed show a **Reconnect Etsy** prompt in Settings.

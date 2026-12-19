@@ -95,6 +95,7 @@ export interface SaleLine {
   shipping: number;
   fees: number;
   cost: number;
+  postage: number;
   profit: number;
   shipped: string;
   shippedOn: string;
@@ -102,8 +103,11 @@ export interface SaleLine {
 
 const COUNTED = (status: string) => !/canceled|fully refunded/i.test(status);
 
-/** One row per item sold. Fees and profit are estimates; canceled or fully refunded orders count as zero. */
-export function saleLines(receipts: EtsyReceipt[], costPerItem: number): SaleLine[] {
+/**
+ * One row per item sold. Fees, postage and profit are estimates; canceled or
+ * fully refunded orders count as zero. Postage is the seller's average label cost per order.
+ */
+export function saleLines(receipts: EtsyReceipt[], costPerItem: number, postagePerOrder = 0): SaleLine[] {
   const out: SaleLine[] = [];
   for (const r of receipts) {
     // When no item carries shipping but the order does, put the order's shipping on its first item.
@@ -124,6 +128,8 @@ export function saleLines(receipts: EtsyReceipt[], costPerItem: number): SaleLin
           )
         : 0;
       const cost = counted ? round2(costPerItem * qty) : 0;
+      // Postage is paid once per order, so it goes on the order's first item.
+      const postage = counted && n === 0 ? round2(postagePerOrder) : 0;
       out.push({
         orderDate: day(r.created_timestamp),
         order: r.receipt_id,
@@ -136,7 +142,8 @@ export function saleLines(receipts: EtsyReceipt[], costPerItem: number): SaleLin
         shipping,
         fees,
         cost,
-        profit: counted ? round2(charged - fees - cost) : 0,
+        postage,
+        profit: counted ? round2(charged - fees - cost - postage) : 0,
         shipped: r.is_shipped ? "Yes" : "No",
         shippedOn: day(t.shipped_timestamp),
       });
@@ -157,6 +164,7 @@ export const SALES_HEADER = [
   "Shipping charged",
   "Est. Etsy fees",
   "Your cost",
+  "Est. postage",
   "Est. profit",
   "Shipped",
   "Shipped on",
@@ -165,7 +173,7 @@ export const SALES_HEADER = [
 export function salesTable(lines: SaleLine[]): Cell[][] {
   return [
     SALES_HEADER,
-    ...lines.map((l) => [l.orderDate, l.order, l.status, l.listingId, l.item, l.quantity, l.unitPrice, l.itemTotal, l.shipping, l.fees, l.cost, l.profit, l.shipped, l.shippedOn]),
+    ...lines.map((l) => [l.orderDate, l.order, l.status, l.listingId, l.item, l.quantity, l.unitPrice, l.itemTotal, l.shipping, l.fees, l.cost, l.postage, l.profit, l.shipped, l.shippedOn]),
   ];
 }
 

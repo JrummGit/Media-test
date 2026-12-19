@@ -54,7 +54,7 @@ const section = "space-y-4 rounded-lg border border-night-3 bg-night-2/40 p-4";
 export function SettingsForm({ initial, notice, claudeReady, etsy, sheet }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [saved, setSaved] = useState<"saved" | "error" | null>(null);
+  const [saved, setSaved] = useState<"saved" | "error" | "badSheet" | null>(null);
   const [rules, setRules] = useState<ListingRules>(() => {
     // Suggest Etsy categories the first time, from the shop's taxonomy.
     const tax = etsy.options?.taxonomy;
@@ -69,14 +69,28 @@ export function SettingsForm({ initial, notice, claudeReady, etsy, sheet }: Prop
     setRules((r) => ({ ...r, [k]: v }));
   };
   const [cost, setCost] = useState((initial.costPerItemCents / 100).toFixed(2));
+  const [postage, setPostage] = useState((initial.postageCentsPerOrder / 100).toFixed(2));
   const [confirmReset, setConfirmReset] = useState(false);
   const setEtsy = (patch: Partial<ListingRules["etsy"]>) => set("etsy", { ...rules.etsy, ...patch });
   const num = (v: string) => (v ? Number(v) : null);
 
   function save() {
     start(async () => {
-      const cents = Math.round(Number(cost.replace(/^\$/, "")) * 100);
-      const res = await saveListingRules({ ...rules, costPerItemCents: Number.isFinite(cents) && cents >= 0 ? cents : rules.costPerItemCents });
+      const toCents = (v: string, fallback: number) => {
+        const c = Math.round(Number(v.trim().replace(/^\$/, "")) * 100);
+        return Number.isFinite(c) && c >= 0 ? c : fallback;
+      };
+      const next = {
+        ...rules,
+        costPerItemCents: toCents(cost, rules.costPerItemCents),
+        postageCentsPerOrder: toCents(postage, rules.postageCentsPerOrder),
+        sheetUrl: rules.sheetUrl.trim(),
+      };
+      if (next.sheetUrl && !/^https:\/\/docs\.google\.com\/spreadsheets\//.test(next.sheetUrl)) {
+        setSaved("badSheet");
+        return;
+      }
+      const res = await saveListingRules(next);
       setSaved(res.ok ? "saved" : "error");
     });
   }
@@ -210,10 +224,16 @@ export function SettingsForm({ initial, notice, claudeReady, etsy, sheet }: Prop
             A sheet of every Etsy listing and every sale that keeps itself up to date (Google refreshes it about once an hour). Buyers&apos; names and addresses are never included.
           </p>
         </div>
-        <div className="max-w-xs">
-          <label className={label} htmlFor="cost">What each item costs you</label>
-          <input id="cost" inputMode="decimal" value={cost} onChange={(e) => { setSaved(null); setCost(e.target.value); }} className={field} />
-          <p className="mt-1 text-xs text-cream-dim">Used for the profit column. Save to apply.</p>
+        <div className="grid max-w-md gap-4 sm:grid-cols-2">
+          <div>
+            <label className={label} htmlFor="cost">What each item costs you</label>
+            <input id="cost" inputMode="decimal" value={cost} onChange={(e) => { setSaved(null); setCost(e.target.value); }} className={field} />
+          </div>
+          <div>
+            <label className={label} htmlFor="postage">Average postage per order</label>
+            <input id="postage" inputMode="decimal" value={postage} onChange={(e) => { setSaved(null); setPostage(e.target.value); }} className={field} />
+          </div>
+          <p className="text-xs text-cream-dim sm:col-span-2">Both are taken off each sale to estimate profit, in the sheet and on the dashboard. Save to apply.</p>
         </div>
         {sheet ? (
           <>
@@ -222,6 +242,18 @@ export function SettingsForm({ initial, notice, claudeReady, etsy, sheet }: Prop
               <li>Click cell A1 of each tab and paste its formula. If Google asks to allow access to outside data, click <b>Allow access</b>.</li>
               <li>Keep your own notes in columns to the right of the data, not inside it.</li>
             </ol>
+            <div>
+              <label className={label} htmlFor="sheetUrl">Your Google Sheet&apos;s address (for the dashboard button)</label>
+              <input
+                id="sheetUrl"
+                type="url"
+                placeholder="https://docs.google.com/spreadsheets/d/…"
+                value={rules.sheetUrl}
+                onChange={(e) => set("sheetUrl", e.target.value)}
+                className={field}
+              />
+              <p className="mt-1 text-xs text-cream-dim">Copy it from your browser&apos;s address bar while the sheet is open.</p>
+            </div>
             <Formula label="Inventory tab, cell A1" url={sheet.inventory} />
             <Formula label="Sales tab, cell A1" url={sheet.sales} />
             <p className="text-xs text-cream-dim">
@@ -249,7 +281,8 @@ export function SettingsForm({ initial, notice, claudeReady, etsy, sheet }: Prop
           {pending ? "Saving…" : "Save settings"}
         </button>
         {saved === "saved" && <span className="text-sm text-teal">Saved.</span>}
-        {saved === "error" && <span className="text-sm text-tape">Couldn&apos;t save. Has migration 0006 been run?</span>}
+        {saved === "error" && <span className="text-sm text-tape">Couldn&apos;t save. Try again in a moment.</span>}
+        {saved === "badSheet" && <span className="text-sm text-tape">That sheet address should start with https://docs.google.com/spreadsheets/</span>}
       </div>
     </form>
   );

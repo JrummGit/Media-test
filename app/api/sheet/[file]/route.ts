@@ -1,7 +1,7 @@
 import { connection, type NextRequest } from "next/server";
-import { EtsyError, etsyConfigured, getConnection, listAllListings, listAllReceipts } from "@/lib/etsy-client";
-import { getRules, sheetTokenMatches } from "@/lib/settings";
-import { inventoryTable, saleLines, salesTable, SALES_HEADER, toCsv, type Cell, type EtsyReceipt } from "@/lib/sheet";
+import { sheetTokenMatches } from "@/lib/settings";
+import { loadShopData } from "@/lib/shop-data";
+import { inventoryTable, salesTable, SALES_HEADER, toCsv, type Cell } from "@/lib/sheet";
 import { serviceDb } from "@/lib/supabase/service";
 import type { Format } from "@/lib/types";
 
@@ -21,34 +21,20 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/sheet/[f
   const { file } = await ctx.params;
   if (file !== "inventory.csv" && file !== "sales.csv") return new Response("Not found", { status: 404 });
   if (!(await sheetTokenMatches(request.nextUrl.searchParams.get("key")))) return new Response("Not found", { status: 404 });
-  if (!etsyConfigured() || !(await getConnection())) return note("Connect your Etsy shop in the back room's Settings first.");
 
-  const { costPerItemCents } = await getRules();
-  const cost = costPerItemCents / 100;
-
-  // Orders need the "see your orders" permission, added after the first connection.
-  let receipts: EtsyReceipt[] | null = null;
-  try {
-    receipts = await listAllReceipts();
-  } catch (e) {
-    if (!(e instanceof EtsyError) || (e.status !== 401 && e.status !== 403)) return note("Couldn't reach Etsy just now. The sheet will try again on its next refresh.", 502);
-  }
-  const lines = receipts ? saleLines(receipts, cost) : [];
+  const data = await loadShopData();
+  if (!data.ok)
+    return data.reason === "not-connected"
+      ? note("Connect your Etsy shop in the back room's Settings first.")
+      : note("Couldn't reach Etsy just now. The sheet will try again on its next refresh.", 502);
 
   if (file === "sales.csv") {
-    if (!receipts) return csv([SALES_HEADER, ["Reconnect Etsy in the back room's Settings to show sales (it needs permission to see your orders)."]]);
-    return csv(salesTable(lines));
+    if (!data.salesAllowed) return csv([SALES_HEADER, ["Reconnect Etsy in the back room's Settings to show sales (it needs permission to see your orders)."]]);
+    return csv(salesTable(data.lines));
   }
 
-  try {
-    const [listings, { data: ours }] = await Promise.all([
-      listAllListings(),
-      serviceDb().from("items").select("etsy_listing_id, format").not("etsy_listing_id", "is", null),
-    ]);
-    const formats = new Map<number, Format>();
-    for (const r of ours ?? []) if (/^\d+$/.test(r.etsy_listing_id)) formats.set(Number(r.etsy_listing_id), r.format);
-    return csv(inventoryTable(listings, lines, cost, formats));
-  } catch {
-    return note("Couldn't reach Etsy just now. The sheet will try again on its next refresh.", 502);
-  }
+  const { data: ours } = await serviceDb().from("items").select("etsy_listing_id, format").not("etsy_listing_id", "is", null);
+  const formats = new Map<number, Format>();
+  for (const r of ours ?? []) if (/^\d+$/.test(r.etsy_listing_id)) formats.set(Number(r.etsy_listing_id), r.format);
+  return csv(inventoryTable(data.listings, data.lines, data.rules.costPerItemCents / 100, formats));
 }

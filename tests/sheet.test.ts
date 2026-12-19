@@ -118,3 +118,14 @@ describe("toCsv", () => {
     expect(toCsv([["a,b", 'say "hi"', "=SUM(A1)", 1.5, "line\nbreak"]])).toBe('"a,b","say ""hi""",\'=SUM(A1),1.5,line break\n');
   });
 });
+
+describe("postage", () => {
+  it("comes off once per order, on its first item", () => {
+    const lines = saleLines(receipts, 1.5, 6.5);
+    const [canceled, vhs, tape] = [lines[0], lines.find((l) => l.listingId === 1 && l.order === 11)!, lines.find((l) => l.listingId === 2)!];
+    expect(vhs).toMatchObject({ postage: 6.5, profit: 7.38 });
+    expect(tape).toMatchObject({ postage: 0, profit: 8.36 });
+    expect(canceled).toMatchObject({ postage: 0, profit: 0 });
+    expect(salesTable(lines)[0]).toContain("Est. postage");
+  });
+});

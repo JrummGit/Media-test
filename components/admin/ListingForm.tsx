@@ -154,7 +154,7 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
         setErrors(res.errors);
         return;
       }
-      router.push(`/admin?saved=${encodeURIComponent(res.slug)}`);
+      router.push(`/admin/listings?saved=${encodeURIComponent(res.slug)}`);
       router.refresh();
     });
   }
@@ -410,7 +410,7 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
               </button>
             </>
           )}
-          <Link href="/admin" className="px-3 py-2.5 text-cream-dim hover:text-cream">Cancel</Link>
+          <Link href="/admin/listings" className="px-3 py-2.5 text-cream-dim hover:text-cream">Cancel</Link>
           {item && (
             <span className="ml-auto">
               {confirmDelete ? (

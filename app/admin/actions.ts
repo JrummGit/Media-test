@@ -111,7 +111,7 @@ export async function deleteListing(id: string) {
   await requireAdmin();
   await serviceDb().from("items").delete().eq("id", id).in("status", ["draft", "active"]);
   updateTag("catalog");
-  redirect("/admin");
+  redirect("/admin/listings");
 }
 
 export async function removeSampleItems() {
