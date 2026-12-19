@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { etsyOnly } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Back room", robots: { index: false, follow: false } };
 
@@ -13,7 +14,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         <nav className="flex gap-1 font-crt text-xl" aria-label="Admin">
           <Link href="/admin" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">LISTINGS</Link>
           <Link href="/admin/listings/new" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">+ NEW</Link>
-          <Link href="/admin/orders" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">ORDERS</Link>
+          {!etsyOnly() && <Link href="/admin/orders" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">ORDERS</Link>}
           <Link href="/admin/settings" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">SETTINGS</Link>
         </nav>
       </div>

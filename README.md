@@ -53,6 +53,17 @@ Sample items use original tunes and footage generated in the browser (`component
 - **Music:** Apple's 30-second preview clips, with the attribution and link Apple requires.
 - **Film:** official trailers from TMDB, played in YouTube's privacy-enhanced embed. Nothing is drawn over YouTube's player, which its rules require.
 
+## Etsy-only mode (the default)
+
+Out of the box, this site is a private workbench for listing on Etsy:
+- **Public shop off:** every public page sends visitors to the back room's sign-in, and the shop's checkout and Stripe endpoints answer 404.
+- **Back room built around Etsy:**
+  - The listings list shows whether each item is **On Etsy** or **Not sent**.
+  - The form drops shop-only fields (genres, shop tags, staff pick, the 3D preview).
+  - Items are saved as private drafts until you send them to Etsy.
+
+To bring back the full Press Play storefront, set `SHOP_MODE=website` in Vercel and redeploy. The setting is read when the site is built, so changing it needs a new deploy.
+
 ## Listing from photos (Claude autofill + Etsy)
 
 In the back room, a new listing goes like this:

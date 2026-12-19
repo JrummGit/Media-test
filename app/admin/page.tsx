@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin";
 import { listAllItems } from "@/lib/admin-data";
 import { ListingsTable } from "@/components/admin/ListingsTable";
+import { etsyOnly } from "@/lib/mode";
 
 export default function AdminHome() {
   return (
@@ -14,5 +15,5 @@ export default function AdminHome() {
 async function Listings() {
   await requireAdmin();
   const items = await listAllItems();
-  return <ListingsTable items={items} />;
+  return <ListingsTable items={items} etsyOnly={etsyOnly()} />;
 }

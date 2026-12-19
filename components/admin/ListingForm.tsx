@@ -31,9 +31,11 @@ interface Props {
   /** Shown when the page knows these aren't set up, so the buttons can explain. */
   autofillReady: boolean;
   etsyReady: boolean;
+  /** Etsy-only mode: no public shop, so no shop-only fields, buttons or preview. */
+  etsyOnly: boolean;
 }
 
-export function ListingForm({ item, autofillReady, etsyReady }: Props) {
+export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props) {
   const router = useRouter();
   const [saving, startSave] = useTransition();
   const [format, setFormat] = useState<Format>(item?.format ?? "vhs");
@@ -155,7 +157,7 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
 
   /** Saves the listing (keeping its shop status), then creates an Etsy draft from it. */
   function saveAndSendToEtsy() {
-    const input = formInput(item?.status === "active" ? "active" : "draft");
+    const input = formInput(!etsyOnly && item?.status === "active" ? "active" : "draft");
     const errs: Record<string, string> = {};
     if (!etsyTitle.trim()) errs.etsyTitle = "Add an Etsy title.";
     if (!etsyDescription.trim()) errs.etsyDescription = "Add an Etsy description.";
@@ -210,12 +212,12 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
   const err = (k: string) => errors[k] && <p className="mt-1 text-xs text-tape">{errors[k]}</p>;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_minmax(0,22rem)]">
+    <div className={etsyOnly ? "max-w-2xl" : "grid gap-8 lg:grid-cols-[1fr_minmax(0,22rem)]"}>
       <form
         className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          save("active");
+          save(etsyOnly ? "draft" : "active");
         }}
       >
         <fieldset>
@@ -269,7 +271,7 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
             <p className="flex-1 text-xs text-cream-dim">
               {!autofillReady
                 ? "Autofill needs a Claude API key (ANTHROPIC_API_KEY)."
-                : "Pick the condition and add your notes first. Claude fills in the rest, following your rules in Settings. Check everything before you publish."}
+                : `Pick the condition and add your notes first. Claude fills in the rest, following your rules in Settings. Check everything before you ${etsyOnly ? "send it to Etsy" : "publish"}.`}
             </p>
           </div>
           {fill?.error && <p className="mt-2 text-sm text-tape">{fill.error}</p>}
@@ -304,6 +306,8 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
             <input id="year" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value)} className={field} />
             {err("releaseYear")}
           </div>
+          {!etsyOnly && (
+            <>
           <div>
             <label className={label} htmlFor="genres">Genres (comma separated)</label>
             <input id="genres" value={genres} onChange={(e) => setGenres(e.target.value)} placeholder={format === "vhs" ? "Horror, Comedy" : "Grunge, Alternative"} className={field} />
@@ -312,6 +316,8 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
             <label className={label} htmlFor="tags">Tags</label>
             <input id="tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="cult, disney, sleepover" className={field} />
           </div>
+            </>
+          )}
           <div>
             <label className={label} htmlFor="condition">Condition</label>
             <select id="condition" value={condition} onChange={(e) => setCondition(e.target.value as Condition)} className={field}>
@@ -330,12 +336,12 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={sealed} onChange={(e) => setSealed(e.target.checked)} className="h-4 w-4 accent-pink" /> Factory sealed
           </label>
-          <label className="flex items-center gap-2 text-sm">
+          {!etsyOnly && <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} className="h-4 w-4 accent-pink" /> Staff pick (shown on the home page)
-          </label>
+          </label>}
         </div>
 
-        <details open={Boolean(etsyTitle || etsyDescription)} className="rounded-md border border-night-3 p-3">
+        <details open={etsyOnly || Boolean(etsyTitle || etsyDescription)} className="rounded-md border border-night-3 p-3">
           <summary className="cursor-pointer font-display">Etsy listing</summary>
           <div className="mt-3 space-y-4">
             <div>
@@ -385,12 +391,20 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
         {errors.form && <p className="rounded-md bg-tape/20 p-3 text-sm text-tape">{errors.form}</p>}
 
         <div className="flex flex-wrap gap-2 border-t border-night-3 pt-4">
-          <button type="submit" disabled={saving || uploading} className="rounded-md bg-pink px-5 py-2.5 font-display text-white hover:brightness-110 disabled:opacity-50">
-            {saving ? "Saving…" : item?.status === "active" ? "Save changes" : "Publish to shop"}
-          </button>
-          <button type="button" onClick={() => save("draft")} disabled={saving || uploading} className="rounded-md border border-night-3 px-5 py-2.5 hover:border-teal disabled:opacity-50">
-            {item?.status === "active" ? "Unpublish (save as draft)" : "Save as draft"}
-          </button>
+          {etsyOnly ? (
+            <button type="submit" disabled={saving || uploading} className="rounded-md border border-night-3 px-5 py-2.5 hover:border-teal disabled:opacity-50">
+              {saving ? "Saving…" : "Save for later"}
+            </button>
+          ) : (
+            <>
+              <button type="submit" disabled={saving || uploading} className="rounded-md bg-pink px-5 py-2.5 font-display text-white hover:brightness-110 disabled:opacity-50">
+                {saving ? "Saving…" : item?.status === "active" ? "Save changes" : "Publish to shop"}
+              </button>
+              <button type="button" onClick={() => save("draft")} disabled={saving || uploading} className="rounded-md border border-night-3 px-5 py-2.5 hover:border-teal disabled:opacity-50">
+                {item?.status === "active" ? "Unpublish (save as draft)" : "Save as draft"}
+              </button>
+            </>
+          )}
           <Link href="/admin" className="px-3 py-2.5 text-cream-dim hover:text-cream">Cancel</Link>
           {item && (
             <span className="ml-auto">
@@ -407,7 +421,7 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
         </div>
       </form>
 
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      {!etsyOnly && <aside className="lg:sticky lg:top-24 lg:self-start">
         <p className={label}>Shop preview</p>
         <div className="rounded-lg border border-night-3 bg-night-2/50 p-4">
           {preview.images.some((i) => i.role === "front") ? (
@@ -421,7 +435,7 @@ export function ListingForm({ item, autofillReady, etsyReady }: Props) {
             <span>(read from your front photo)</span>
           </div>
         </div>
-      </aside>
+      </aside>}
     </div>
   );
 }

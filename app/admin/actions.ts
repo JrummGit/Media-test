@@ -185,6 +185,7 @@ export async function sendToEtsy(itemId: string): Promise<EtsyResponse> {
   if (!etsyConfigured()) return { ok: false, error: "Etsy isn't set up yet. Add ETSY_KEYSTRING and ETSY_SHARED_SECRET to the site's settings." };
   const item = await getAdminItem(itemId);
   if (!item) return { ok: false, error: "That listing no longer exists." };
+  if (item.isSample) return { ok: false, error: "This is a made-up sample item from the demo, so it can't go to Etsy." };
   if (item.etsyListingId === "pending") return { ok: false, error: "This item is already being sent to Etsy. Refresh in a moment." };
   if (item.etsyListingId) return { ok: true, url: etsyEditUrl(item.etsyListingId), warning: "This item is already on Etsy." };
 

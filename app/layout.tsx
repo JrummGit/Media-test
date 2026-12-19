@@ -3,6 +3,7 @@ import { Bungee, Space_Grotesk, VT323 } from "next/font/google";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { etsyOnly } from "@/lib/mode";
 import "./globals.css";
 
 const bungee = Bungee({ weight: "400", subsets: ["latin"], variable: "--font-bungee" });
@@ -29,13 +30,15 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  // Etsy-only mode has no public shop, so no shop header, cart or footer.
+  const shop = !etsyOnly();
   return (
     <html lang="en" className={`${bungee.variable} ${vt323.variable} ${grotesk.variable}`}>
       <body className="flex min-h-dvh flex-col">
         <CartProvider>
-          <SiteHeader />
+          {shop && <SiteHeader />}
           <main className="flex-1">{children}</main>
-          <SiteFooter />
+          {shop && <SiteFooter />}
         </CartProvider>
       </body>
     </html>

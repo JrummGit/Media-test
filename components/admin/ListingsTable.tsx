@@ -6,8 +6,17 @@ import { removeSampleItems, setFeatured, setItemStatus } from "@/app/admin/actio
 import type { AdminItem } from "@/lib/admin-data";
 import { CASE_DIMENSIONS, FORMAT_LABEL, formatPrice } from "@/lib/types";
 
-const FILTERS = ["all", "active", "draft", "reserved", "sold"] as const;
-type Filter = (typeof FILTERS)[number];
+const SHOP_FILTERS = ["all", "active", "draft", "reserved", "sold"] as const;
+const ETSY_FILTERS = ["all", "not sent", "on etsy"] as const;
+type Filter = (typeof SHOP_FILTERS)[number] | (typeof ETSY_FILTERS)[number];
+
+const onEtsy = (i: AdminItem) => Boolean(i.etsyListingId && /^\d+$/.test(i.etsyListingId));
+function matches(i: AdminItem, f: Filter): boolean {
+  if (f === "all") return true;
+  if (f === "on etsy") return onEtsy(i);
+  if (f === "not sent") return !onEtsy(i);
+  return i.status === f;
+}
 
 const STATUS_STYLE: Record<string, string> = {
   active: "bg-teal/20 text-teal",
@@ -16,13 +25,14 @@ const STATUS_STYLE: Record<string, string> = {
   sold: "bg-tape/20 text-tape",
 };
 
-export function ListingsTable({ items }: { items: AdminItem[] }) {
+export function ListingsTable({ items, etsyOnly }: { items: AdminItem[]; etsyOnly: boolean }) {
+  const FILTERS: readonly Filter[] = etsyOnly ? ETSY_FILTERS : SHOP_FILTERS;
   const [filter, setFilter] = useState<Filter>("all");
   const [pending, start] = useTransition();
   const [confirmSamples, setConfirmSamples] = useState(false);
   const samples = items.filter((i) => i.isSample && (i.status === "active" || i.status === "draft")).length;
-  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, f === "all" ? items.length : items.filter((i) => i.status === f).length])), [items]);
-  const shown = filter === "all" ? items : items.filter((i) => i.status === filter);
+  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, items.filter((i) => matches(i, f)).length])), [items, FILTERS]);
+  const shown = items.filter((i) => matches(i, filter));
 
   return (
     <div>
@@ -36,7 +46,9 @@ export function ListingsTable({ items }: { items: AdminItem[] }) {
       {samples > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-mustard/40 bg-mustard/10 p-3 text-sm">
           <p className="flex-1">
-            {samples} sample items are still in the shop. Remove them once you&apos;ve added some real listings.
+            {etsyOnly
+              ? `${samples} made-up sample items from the original demo are in this list. They never go to Etsy. Remove them whenever you like.`
+              : `${samples} sample items are still in the shop. Remove them once you've added some real listings.`}
           </p>
           {confirmSamples ? (
             <>
@@ -81,8 +93,23 @@ export function ListingsTable({ items }: { items: AdminItem[] }) {
                     {FORMAT_LABEL[item.format].replace(/s$/, "")} · {item.creator} · {item.releaseYear} · {formatPrice(item.priceCents)}
                   </p>
                 </div>
-                <span className={`hidden rounded px-2 py-0.5 font-crt text-lg uppercase sm:inline ${STATUS_STYLE[item.status]}`}>{item.status}</span>
-                <button
+                {etsyOnly ? (
+                  onEtsy(item) ? (
+                    <a
+                      href={`https://www.etsy.com/your/shops/me/listing-editor/edit/${item.etsyListingId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded bg-[#f1641e]/20 px-2 py-0.5 font-crt text-lg uppercase text-[#f1641e] hover:underline"
+                    >
+                      On Etsy ↗
+                    </a>
+                  ) : (
+                    <span className="rounded bg-night-3 px-2 py-0.5 font-crt text-lg uppercase text-cream-dim">Not sent</span>
+                  )
+                ) : (
+                  <span className={`hidden rounded px-2 py-0.5 font-crt text-lg uppercase sm:inline ${STATUS_STYLE[item.status]}`}>{item.status}</span>
+                )}
+                {!etsyOnly && <button
                   disabled={pending}
                   onClick={() => start(() => setFeatured(item.id, !item.featured))}
                   aria-pressed={item.featured}
@@ -91,8 +118,8 @@ export function ListingsTable({ items }: { items: AdminItem[] }) {
                   className={`text-xl ${item.featured ? "text-mustard" : "text-night-3 hover:text-cream-dim"}`}
                 >
                   ★
-                </button>
-                {editable && (
+                </button>}
+                {!etsyOnly && editable && (
                   <button
                     disabled={pending}
                     onClick={() => start(() => setItemStatus(item.id, item.status === "active" ? "draft" : "active"))}
