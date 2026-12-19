@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin";
 import { autofillConfigured } from "@/lib/autofill";
@@ -11,7 +12,7 @@ import {
   type ShippingProfile,
   type TaxonomyOption,
 } from "@/lib/etsy-client";
-import { getRules } from "@/lib/settings";
+import { getRules, getSheetToken } from "@/lib/settings";
 import { SettingsForm, type EtsyOptions } from "@/components/admin/SettingsForm";
 
 export default function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
@@ -36,7 +37,12 @@ const NOTICES: Record<string, string> = {
 async function Settings({ searchParams }: { searchParams: PageProps<"/admin/settings">["searchParams"] }) {
   await requireAdmin();
   const status = (await searchParams).etsy;
-  const [rules, connection] = await Promise.all([getRules(), etsyConfigured() ? getConnection() : null]);
+  const [rules, connection, sheetToken] = await Promise.all([getRules(), etsyConfigured() ? getConnection() : null, getSheetToken()]);
+  const h = await headers();
+  const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  const sheet = sheetToken
+    ? { inventory: `${origin}/api/sheet/inventory.csv?key=${sheetToken}`, sales: `${origin}/api/sheet/sales.csv?key=${sheetToken}` }
+    : null;
 
   let options: EtsyOptions | null = null;
   let optionsError: string | null = null;
@@ -59,6 +65,7 @@ async function Settings({ searchParams }: { searchParams: PageProps<"/admin/sett
       notice={typeof status === "string" ? NOTICES[status] ?? null : null}
       claudeReady={autofillConfigured()}
       etsy={{ configured: etsyConfigured(), connection, options, optionsError }}
+      sheet={sheet}
     />
   );
 }

@@ -12,7 +12,7 @@ import { buildEtsyDraft } from "@/lib/etsy";
 import { createDraftListing, disconnect, EtsyError, etsyConfigured, etsyEditUrl, uploadListingImage } from "@/lib/etsy-client";
 import { slugify, uniqueSlug, validateListing, type ListingInput } from "@/lib/listing";
 import { normalizeRules, type ListingRules } from "@/lib/rules";
-import { getRules, saveRules } from "@/lib/settings";
+import { getRules, rotateSheetToken, saveRules } from "@/lib/settings";
 import { serviceDb } from "@/lib/supabase/service";
 import { CONDITIONS, FORMATS, type ImageRole, type ItemStatus } from "@/lib/types";
 
@@ -168,6 +168,12 @@ export async function autofillListing(req: AutofillRequest): Promise<AutofillRes
 export async function saveListingRules(rules: ListingRules): Promise<{ ok: boolean }> {
   await requireAdmin();
   return { ok: await saveRules(normalizeRules(rules)) };
+}
+
+/** New Google Sheet links; the old ones stop working. */
+export async function resetSheetLinks() {
+  await requireAdmin();
+  await rotateSheetToken();
 }
 
 export async function disconnectEtsy() {

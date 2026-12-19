@@ -9,7 +9,7 @@ export type ShopMode = "etsy" | "website";
 export const shopMode = (): ShopMode => (process.env.SHOP_MODE === "website" ? "website" : "etsy");
 export const etsyOnly = () => shopMode() === "etsy";
 
-/** Paths that stay open in Etsy-only mode: the back room, its sign-in link and the Etsy connection. */
+/** Paths that stay open in Etsy-only mode: the back room, its sign-in link, the Etsy connection and the Google Sheets feed. */
 export function isBackRoomPath(pathname: string): boolean {
-  return /^\/(admin|auth|api\/etsy)(\/|$)/.test(pathname);
+  return /^\/(admin|auth|api\/etsy|api\/sheet)(\/|$)/.test(pathname);
 }

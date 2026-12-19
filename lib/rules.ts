@@ -19,6 +19,8 @@ export interface ListingRules {
   descriptionStyle: string;
   /** Text added word for word to the end of every Etsy description. */
   descriptionFooter: string;
+  /** What a typical item costs the seller, for profit in the Google Sheet. */
+  costPerItemCents: number;
   etsy: EtsyDefaults;
 }
 
@@ -38,6 +40,7 @@ export const DEFAULT_RULES: ListingRules = {
   descriptionStyle:
     "Friendly and short. Open with one line about what it is, then a short list: format, year, label or studio, catalog number if visible, condition. Mention anything a collector would care about. Don't invent facts you can't see.",
   descriptionFooter: "Ships within 2 business days, carefully packed. Please message me with any questions!",
+  costPerItemCents: 150,
   etsy: { shippingProfileId: perFormat(null), taxonomyId: perFormat(null), readinessStateId: null },
 };
 
@@ -57,6 +60,10 @@ export function normalizeRules(raw: unknown): ListingRules {
     titleStyle: text(r.titleStyle, DEFAULT_RULES.titleStyle),
     descriptionStyle: text(r.descriptionStyle, DEFAULT_RULES.descriptionStyle),
     descriptionFooter: text(r.descriptionFooter, DEFAULT_RULES.descriptionFooter),
+    costPerItemCents:
+      typeof r.costPerItemCents === "number" && Number.isInteger(r.costPerItemCents) && r.costPerItemCents >= 0 && r.costPerItemCents <= 100_000
+        ? r.costPerItemCents
+        : DEFAULT_RULES.costPerItemCents,
     etsy: { shippingProfileId: map(e.shippingProfileId), taxonomyId: map(e.taxonomyId), readinessStateId: id(e.readinessStateId) },
   };
 }

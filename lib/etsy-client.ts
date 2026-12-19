@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import type { EtsyListing, EtsyReceipt } from "@/lib/sheet";
 import { serviceDb } from "@/lib/supabase/service";
 
 /**
@@ -7,7 +8,8 @@ import { serviceDb } from "@/lib/supabase/service";
  * tokens live in the etsy_connection table and refresh themselves.
  */
 const API = "https://api.etsy.com/v3";
-export const ETSY_SCOPES = ["listings_r", "listings_w", "shops_r"];
+// transactions_r: read orders for the Google Sheets sales tab.
+export const ETSY_SCOPES = ["listings_r", "listings_w", "shops_r", "transactions_r"];
 
 export const etsyConfigured = () => Boolean(process.env.ETSY_KEYSTRING && process.env.ETSY_SHARED_SECRET);
 const keystring = () => process.env.ETSY_KEYSTRING!;
@@ -70,6 +72,8 @@ export interface EtsyConnection {
   userId: number;
   shopId: number;
   shopName: string | null;
+  /** Permissions newer features need that this connection wasn't granted. */
+  missingScopes: string[];
 }
 
 /** Finishes the OAuth sign-in: swaps the code for tokens and stores them with the shop. */
@@ -86,15 +90,18 @@ export async function completeConnection(code: string, verifier: string, redirec
     access_token: t.access_token,
     refresh_token: t.refresh_token,
     expires_at: new Date(Date.now() + t.expires_in * 1000).toISOString(),
+    scopes: ETSY_SCOPES,
     updated_at: new Date().toISOString(),
   });
   if (error) throw new EtsyError("Connected, but couldn't save the connection. Has migration 0006 been run?", 500);
-  return { userId: me.user_id, shopId: me.shop_id, shopName: shop.shop_name ?? null };
+  return { userId: me.user_id, shopId: me.shop_id, shopName: shop.shop_name ?? null, missingScopes: [] };
 }
 
 export async function getConnection(): Promise<EtsyConnection | null> {
-  const { data } = await serviceDb().from("etsy_connection").select("user_id, shop_id, shop_name").eq("id", 1).maybeSingle();
-  return data ? { userId: data.user_id, shopId: data.shop_id, shopName: data.shop_name } : null;
+  const { data } = await serviceDb().from("etsy_connection").select("*").eq("id", 1).maybeSingle();
+  if (!data) return null;
+  const granted: string[] = data.scopes ?? [];
+  return { userId: data.user_id, shopId: data.shop_id, shopName: data.shop_name, missingScopes: ETSY_SCOPES.filter((s) => !granted.includes(s)) };
 }
 
 export async function disconnect() {
@@ -208,6 +215,30 @@ export async function uploadListingImage(listingId: number, image: Blob, rank: n
   form.append("rank", String(rank));
   form.append("alt_text", altText.slice(0, 500));
   await shopCall(`/application/shops/{shop_id}/listings/${listingId}/images`, { method: "POST", body: form });
+}
+
+/** Every listing in the shop that the seller can still see, across states. */
+export async function listAllListings(): Promise<EtsyListing[]> {
+  const out: EtsyListing[] = [];
+  for (const state of ["active", "draft", "sold_out", "expired", "inactive"]) {
+    for (let offset = 0; offset < 10_000; offset += 100) {
+      const r = await shopCall<{ results: EtsyListing[] }>(`/application/shops/{shop_id}/listings?state=${state}&limit=100&offset=${offset}`);
+      out.push(...r.results);
+      if (r.results.length < 100) break;
+    }
+  }
+  return out;
+}
+
+/** Every order (receipt) in the shop, newest first. Needs the transactions_r permission. */
+export async function listAllReceipts(): Promise<EtsyReceipt[]> {
+  const out: EtsyReceipt[] = [];
+  for (let offset = 0; offset < 20_000; offset += 100) {
+    const r = await shopCall<{ results: EtsyReceipt[] }>(`/application/shops/{shop_id}/receipts?limit=100&offset=${offset}&sort_on=created&sort_order=desc`);
+    out.push(...r.results);
+    if (r.results.length < 100) break;
+  }
+  return out;
 }
 
 export const etsyEditUrl = (listingId: number | string) => `https://www.etsy.com/your/shops/me/listing-editor/edit/${listingId}`;

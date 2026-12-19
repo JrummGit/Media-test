@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { disconnectEtsy, saveListingRules } from "@/app/admin/actions";
+import { disconnectEtsy, resetSheetLinks, saveListingRules } from "@/app/admin/actions";
 import { guessTaxonomy } from "@/lib/etsy";
 import type { EtsyConnection, ProcessingProfile, ShippingProfile, TaxonomyOption } from "@/lib/etsy-client";
 import type { ListingRules } from "@/lib/rules";
@@ -19,13 +19,39 @@ interface Props {
   notice: string | null;
   claudeReady: boolean;
   etsy: { configured: boolean; connection: EtsyConnection | null; options: EtsyOptions | null; optionsError: string | null };
+  /** Google Sheets feed links, or null if they couldn't be made. */
+  sheet: { inventory: string; sales: string } | null;
+}
+
+function Formula({ label: name, url }: { label: string; url: string }) {
+  const formula = `=IMPORTDATA("${url}")`;
+  const [copied, setCopied] = useState(false);
+  return (
+    <div>
+      <p className={label}>{name}</p>
+      <div className="flex gap-2">
+        <input readOnly value={formula} onFocus={(e) => e.target.select()} className={`${field} font-mono text-xs`} aria-label={`${name} formula`} />
+        <button
+          type="button"
+          onClick={async () => {
+            await navigator.clipboard.writeText(formula);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          }}
+          className="shrink-0 rounded-md border border-night-3 px-3 text-sm hover:border-teal"
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 const field = "w-full rounded-md border border-night-3 bg-night-2 px-3 py-2 text-cream focus:border-teal focus:outline-none";
 const label = "mb-1 block text-xs uppercase tracking-wider text-cream-dim";
 const section = "space-y-4 rounded-lg border border-night-3 bg-night-2/40 p-4";
 
-export function SettingsForm({ initial, notice, claudeReady, etsy }: Props) {
+export function SettingsForm({ initial, notice, claudeReady, etsy, sheet }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [saved, setSaved] = useState<"saved" | "error" | null>(null);
@@ -42,12 +68,15 @@ export function SettingsForm({ initial, notice, claudeReady, etsy }: Props) {
     setSaved(null);
     setRules((r) => ({ ...r, [k]: v }));
   };
+  const [cost, setCost] = useState((initial.costPerItemCents / 100).toFixed(2));
+  const [confirmReset, setConfirmReset] = useState(false);
   const setEtsy = (patch: Partial<ListingRules["etsy"]>) => set("etsy", { ...rules.etsy, ...patch });
   const num = (v: string) => (v ? Number(v) : null);
 
   function save() {
     start(async () => {
-      const res = await saveListingRules(rules);
+      const cents = Math.round(Number(cost.replace(/^\$/, "")) * 100);
+      const res = await saveListingRules({ ...rules, costPerItemCents: Number.isFinite(cents) && cents >= 0 ? cents : rules.costPerItemCents });
       setSaved(res.ok ? "saved" : "error");
     });
   }
@@ -119,6 +148,13 @@ export function SettingsForm({ initial, notice, claudeReady, etsy }: Props) {
                 Disconnect
               </button>
             </div>
+            {etsy.connection.missingScopes.length > 0 && (
+              <p className="rounded-md border border-mustard/40 bg-mustard/10 p-3 text-sm">
+                The Google Sheet&apos;s sales tab needs permission to see your Etsy orders.{" "}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                <a href="/api/etsy/connect" className="font-semibold text-mustard underline">Reconnect Etsy</a> and approve it once.
+              </p>
+            )}
             {etsy.optionsError && <p className="rounded-md bg-tape/20 p-3 text-sm text-tape">{etsy.optionsError}</p>}
             {etsy.options && (
               <>
@@ -164,6 +200,47 @@ export function SettingsForm({ initial, notice, claudeReady, etsy }: Props) {
               </>
             )}
           </>
+        )}
+      </section>
+
+      <section className={section}>
+        <div>
+          <h2 className="font-display text-lg">Google Sheet</h2>
+          <p className="text-sm text-cream-dim">
+            A sheet of every Etsy listing and every sale that keeps itself up to date (Google refreshes it about once an hour). Buyers&apos; names and addresses are never included.
+          </p>
+        </div>
+        <div className="max-w-xs">
+          <label className={label} htmlFor="cost">What each item costs you</label>
+          <input id="cost" inputMode="decimal" value={cost} onChange={(e) => { setSaved(null); setCost(e.target.value); }} className={field} />
+          <p className="mt-1 text-xs text-cream-dim">Used for the profit column. Save to apply.</p>
+        </div>
+        {sheet ? (
+          <>
+            <ol className="ml-5 list-decimal space-y-1 text-sm text-cream-dim">
+              <li>Make a new Google Sheet. Name its first tab <b>Inventory</b> and add a second tab named <b>Sales</b>.</li>
+              <li>Click cell A1 of each tab and paste its formula. If Google asks to allow access to outside data, click <b>Allow access</b>.</li>
+              <li>Keep your own notes in columns to the right of the data, not inside it.</li>
+            </ol>
+            <Formula label="Inventory tab, cell A1" url={sheet.inventory} />
+            <Formula label="Sales tab, cell A1" url={sheet.sales} />
+            <p className="text-xs text-cream-dim">
+              These links are private: anyone with one can see your listings and sales numbers, so only paste them into your own sheet.{" "}
+              {confirmReset ? (
+                <>
+                  New links will stop the old ones working.{" "}
+                  <button type="button" disabled={pending} onClick={() => start(async () => { await resetSheetLinks(); setConfirmReset(false); router.refresh(); })} className="text-tape underline">
+                    Make new links
+                  </button>{" "}
+                  <button type="button" onClick={() => setConfirmReset(false)} className="underline">Cancel</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setConfirmReset(true)} className="underline">Shared one by mistake?</button>
+              )}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-tape">Couldn&apos;t make the sheet links. Has migration 0007 been run?</p>
         )}
       </section>
 
