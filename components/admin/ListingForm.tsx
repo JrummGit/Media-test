@@ -17,8 +17,12 @@ type Slot = { path?: string; src?: string; width?: number; height?: number; stat
 const ROLES: { role: ImageRole; label: string; hint: string }[] = [
   { role: "front", label: "Front", hint: "Straight on, filling the frame" },
   { role: "back", label: "Back", hint: "Show the full back cover" },
-  { role: "spine", label: "Spine", hint: "Optional. Used on the VHS wall" },
+  { role: "spine", label: "Spine", hint: "Optional. Mostly for VHS" },
+  { role: "disc", label: "Tape", hint: "Optional. The tape or disc itself" },
 ];
+
+/** The media slot reads "Disc" for CDs and "Tape" otherwise. */
+const slotLabel = (role: ImageRole, label: string, format: Format) => (role === "disc" && format === "cd" ? "Disc" : label);
 
 const field = "w-full rounded-md border border-night-3 bg-night-2 px-3 py-2 text-cream focus:border-teal focus:outline-none";
 const label = "mb-1 block text-xs uppercase tracking-wider text-cream-dim";
@@ -233,9 +237,10 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
 
         <fieldset>
           <legend className={label}>Photos</legend>
-          <div className="grid grid-cols-3 gap-3">
-            {ROLES.map(({ role, label: l, hint }) => {
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {ROLES.map(({ role, label: base, hint }) => {
               const s = slots[role];
+              const l = slotLabel(role, base, format);
               return (
                 <label key={role} className="group relative flex aspect-[3/4] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border-2 border-dashed border-night-3 bg-night-2 text-center hover:border-teal">
                   {s.src ? (

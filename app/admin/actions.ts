@@ -221,15 +221,16 @@ export async function sendToEtsy(itemId: string): Promise<EtsyResponse> {
   }
   await db.from("items").update({ etsy_listing_id: String(listingId) }).eq("id", item.id);
 
-  // Photos in shop order: front first, so it becomes the Etsy thumbnail.
-  const order: ImageRole[] = ["front", "back", "spine", "inside", "disc", "detail"];
+  // Front first, so it becomes the Etsy thumbnail; then the back and the tape or disc itself.
+  const order: ImageRole[] = ["front", "back", "disc", "spine", "inside", "detail"];
   const photos = [...item.images].filter((i) => !/^(\/|https?:)/.test(i.path)).sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
   let failed = 0;
   for (const [n, img] of photos.entries()) {
     try {
       const { data } = await db.storage.from("item-images").download(img.path);
       if (!data) throw new Error("missing");
-      await uploadListingImage(listingId, data, n + 1, `${item.title} ${item.format.toUpperCase()}, ${img.role}`);
+      const what = img.role === "disc" ? (item.format === "cd" ? "the disc" : "the tape") : `${img.role} of the case`;
+      await uploadListingImage(listingId, data, n + 1, `${item.title} ${item.format === "cd" ? "CD" : item.format === "vhs" ? "VHS" : "cassette"}, ${what}`);
     } catch {
       failed++;
     }

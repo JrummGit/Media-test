@@ -55,7 +55,8 @@ export async function autofill(req: AutofillRequest, rules: ListingRules): Promi
   for (const img of req.images) {
     const block = await photo(img.path);
     if (!block) continue;
-    content.push({ type: "text", text: `${img.role} photo:` }, block);
+    const what = img.role === "disc" ? "Photo of the tape or disc itself (its label can show the edition or catalog number):" : `${img.role} photo:`;
+    content.push({ type: "text", text: what }, block);
   }
   if (!content.length) throw new Error("Add a front photo first. Autofill reads the photos.");
   content.push({
