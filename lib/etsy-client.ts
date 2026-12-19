@@ -154,18 +154,25 @@ export interface TaxonomyOption {
 }
 
 export async function listShippingProfiles(): Promise<ShippingProfile[]> {
-  const r = await shopCall<{ results: { shipping_profile_id: number; title: string }[] }>("/application/shops/{shop_id}/shipping-profiles");
-  return r.results.map((p) => ({ id: p.shipping_profile_id, title: p.title }));
+  const r = await shopCall<{ results: { shipping_profile_id: number; title: string; is_deleted?: boolean }[] }>(
+    "/application/shops/{shop_id}/shipping-profiles",
+  );
+  return r.results.filter((p) => !p.is_deleted).map((p) => ({ id: p.shipping_profile_id, title: p.title }));
 }
 
 export async function listProcessingProfiles(): Promise<ProcessingProfile[]> {
   const r = await shopCall<{
-    results: { readiness_state_id: number; readiness_state: string; min_processing_time?: number; max_processing_time?: number; processing_time_unit?: string }[];
+    results: {
+      readiness_state_id: number;
+      readiness_state: string;
+      min_processing_days?: number;
+      max_processing_days?: number;
+      processing_days_display_label?: string;
+    }[];
   }>("/application/shops/{shop_id}/readiness-state-definitions");
   return r.results.map((p) => {
-    const unit = p.processing_time_unit?.replace(/s$/, "") ?? "day";
-    const time = p.min_processing_time != null ? `${p.min_processing_time}–${p.max_processing_time} ${unit}s` : "";
-    return { id: p.readiness_state_id, label: [p.readiness_state.replace(/_/g, " "), time].filter(Boolean).join(", ") };
+    const days = p.processing_days_display_label || (p.min_processing_days != null ? `${p.min_processing_days}–${p.max_processing_days} days` : "");
+    return { id: p.readiness_state_id, label: [p.readiness_state.replace(/_/g, " "), days].filter(Boolean).join(", ") };
   });
 }
 
@@ -188,13 +195,10 @@ export async function listMediaTaxonomy(): Promise<TaxonomyOption[]> {
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** Creates a draft listing and returns its id. */
-export async function createDraftListing(body: Record<string, unknown>): Promise<number> {
-  const r = await shopCall<{ listing_id: number }>("/application/shops/{shop_id}/listings", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
+/** Creates a draft listing and returns its id. Etsy takes this one form-encoded. */
+export async function createDraftListing(fields: Record<string, string | number | boolean>): Promise<number> {
+  const body = new URLSearchParams(Object.entries(fields).map(([k, v]) => [k, String(v)]));
+  const r = await shopCall<{ listing_id: number }>("/application/shops/{shop_id}/listings", { method: "POST", body });
   return r.listing_id;
 }
 

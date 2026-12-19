@@ -13,6 +13,7 @@ describe("cleanEtsyTitle", () => {
   });
 
   it("strips characters Etsy rejects and caps at 140 on a word boundary", () => {
+    expect(cleanEtsyTitle("Price $5 ½ off — Neon Drive")).toBe("Price 5 off — Neon Drive");
     const long = `Jurassic Park ★ VHS 1993 ${"Dinosaur Collector Edition ".repeat(8)}`;
     const t = cleanEtsyTitle(long);
     expect(t.length).toBeLessThanOrEqual(140);
@@ -72,7 +73,7 @@ describe("buildEtsyDraft", () => {
       taxonomy_id: 1,
       shipping_profile_id: 2,
       readiness_state_id: 3,
-      tags: ["vhs", "comedy"],
+      tags: "vhs,comedy",
     });
   });
 

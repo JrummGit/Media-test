@@ -12,7 +12,9 @@ export const ETSY_TAGS_MAX = 13;
 export function cleanEtsyTitle(raw: string): string {
   let t = raw
     .normalize("NFC")
-    .replace(/[^\p{L}\p{N}\p{M}\s\-'".,!?()/#:&+%$]/gu, " ")
+    .replace(/\s+/g, " ")
+    // Etsy's own rule: letters, digits, punctuation, math symbols, spaces, ™ © ®.
+    .replace(/[^\p{L}\p{Nd}\p{P}\p{Sm}\p{Zs}™©®]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
   const swaps: Record<string, string> = { "&": " and ", "+": " ", ":": " -", "%": " percent" };
@@ -36,7 +38,9 @@ export function cleanEtsyTags(raw: string | string[]): string[] {
   for (const p of parts) {
     const tag = p
       .normalize("NFC")
-      .replace(/[^\p{L}\p{N}\s\-'™©®]/gu, " ")
+      .replace(/\s+/g, " ")
+      // Etsy's own rule: letters, digits, spaces, - ' ™ © ®.
+      .replace(/[^\p{L}\p{Nd}\p{Zs}\-'™©®]/gu, " ")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, ETSY_TAG_MAX)
@@ -90,7 +94,10 @@ export interface EtsyDraftSettings {
   readinessStateId: number;
 }
 
-/** Body for POST /v3/application/shops/{shop_id}/listings. Etsy creates it as a draft. */
+/**
+ * Fields for POST /v3/application/shops/{shop_id}/listings (form-encoded; Etsy
+ * creates it as a draft). Tags go as one comma-separated string.
+ */
 export function buildEtsyDraft(item: EtsyDraftSource, s: EtsyDraftSettings, now = new Date()) {
   const title = cleanEtsyTitle(item.etsyTitle);
   if (!title) throw new Error("Add an Etsy title first.");
@@ -108,7 +115,7 @@ export function buildEtsyDraft(item: EtsyDraftSource, s: EtsyDraftSettings, now 
     taxonomy_id: s.taxonomyId,
     shipping_profile_id: s.shippingProfileId,
     readiness_state_id: s.readinessStateId,
-    tags: cleanEtsyTags(item.etsyTags),
+    tags: cleanEtsyTags(item.etsyTags).join(","),
     should_auto_renew: false,
     item_weight: pkg.weight,
     item_weight_unit: "oz",
