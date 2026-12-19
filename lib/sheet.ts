@@ -38,6 +38,8 @@ export interface EtsyReceipt {
   status: string;
   is_shipped: boolean;
   created_timestamp: number;
+  /** Shipping charged on the whole order; some orders carry it here instead of per item. */
+  total_shipping_cost?: Money;
   transactions: EtsyTransaction[];
 }
 
@@ -104,11 +106,14 @@ const COUNTED = (status: string) => !/canceled|fully refunded/i.test(status);
 export function saleLines(receipts: EtsyReceipt[], costPerItem: number): SaleLine[] {
   const out: SaleLine[] = [];
   for (const r of receipts) {
+    // When no item carries shipping but the order does, put the order's shipping on its first item.
+    const perItem = r.transactions.reduce((sum, t) => sum + dollars(t.shipping_cost), 0);
+    const orderShipping = perItem === 0 ? dollars(r.total_shipping_cost) : 0;
     r.transactions.forEach((t, n) => {
       const qty = t.quantity || 1;
       const unit = dollars(t.price);
       const itemTotal = round2(unit * qty);
-      const shipping = round2(dollars(t.shipping_cost));
+      const shipping = round2(dollars(t.shipping_cost) + (n === 0 ? orderShipping : 0));
       const counted = COUNTED(r.status);
       const charged = itemTotal + shipping;
       const fees = counted

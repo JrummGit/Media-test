@@ -80,6 +80,33 @@ describe("guessFormat", () => {
   });
 });
 
+describe("order-level shipping", () => {
+  it("goes on the first item when no item carries its own", () => {
+    const [first, second] = saleLines(
+      [
+        {
+          receipt_id: 20,
+          status: "Completed",
+          is_shipped: true,
+          created_timestamp: ts("2026-12-10T00:00:00Z"),
+          total_shipping_cost: usd(500),
+          transactions: [
+            { listing_id: 5, title: "A", quantity: 1, price: usd(1000), shipping_cost: usd(0) },
+            { listing_id: 6, title: "B", quantity: 1, price: usd(1000), shipping_cost: usd(0) },
+          ],
+        },
+      ],
+      1.5,
+    );
+    expect([first.shipping, second.shipping]).toEqual([5, 0]);
+  });
+
+  it("isn't counted twice when items already carry it", () => {
+    const [line] = saleLines([{ ...receipts[0], total_shipping_cost: usd(550), transactions: [receipts[0].transactions[0]] }], 1.5);
+    expect(line.shipping).toBe(4.5);
+  });
+});
+
 describe("decodeEntities", () => {
   it("turns Etsy's escaped titles back into text", () => {
     expect(decodeEntities("Don&#39;t Stop Believin&#39; &amp; Open Arms &quot;Live&quot; &#x2014; &bogus;")).toBe(`Don't Stop Believin' & Open Arms "Live" — &bogus;`);
