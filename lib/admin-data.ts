@@ -23,6 +23,10 @@ export interface AdminItem {
   ground: string | null;
   preview: MediaPreview | null;
   createdAt: string;
+  etsyTitle: string;
+  etsyDescription: string;
+  etsyTags: string[];
+  etsyListingId: string | null;
   images: { role: ImageRole; path: string; src: string; width: number; height: number }[];
 }
 
@@ -46,6 +50,10 @@ interface Row {
   ground: string | null;
   preview: MediaPreview | null;
   created_at: string;
+  etsy_title: string | null;
+  etsy_description: string | null;
+  etsy_tags: string[] | null;
+  etsy_listing_id: string | null;
   item_images: { role: ImageRole; storage_path: string; width: number; height: number; sort: number }[];
 }
 
@@ -75,6 +83,10 @@ function toAdminItem(r: Row): AdminItem {
     ground: r.ground,
     preview: r.preview,
     createdAt: r.created_at,
+    etsyTitle: r.etsy_title ?? "",
+    etsyDescription: r.etsy_description ?? "",
+    etsyTags: r.etsy_tags ?? [],
+    etsyListingId: r.etsy_listing_id,
     images: [...(r.item_images ?? [])]
       .sort((a, b) => a.sort - b.sort)
       .map((i) => ({ role: i.role, path: i.storage_path, src: imageUrl(i.storage_path), width: i.width, height: i.height })),

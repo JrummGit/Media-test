@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { createImageUpload, deleteListing, saveListing } from "@/app/admin/actions";
+import { autofillListing, createImageUpload, deleteListing, saveListing, sendToEtsy } from "@/app/admin/actions";
 import { FlipCase } from "@/components/inspector/FlipCase";
 import type { AdminItem } from "@/lib/admin-data";
+import type { AutofillResult } from "@/lib/autofill-shape";
+import { ETSY_TAGS_MAX, ETSY_TITLE_MAX, cleanEtsyTags, isEtsyVintage } from "@/lib/etsy";
 import { parsePrice, type ListingInput } from "@/lib/listing";
 import { CONDITIONS, FORMATS, FORMAT_LABEL, type Condition, type Format, type ImageRole, type Item } from "@/lib/types";
 import { preparePhoto } from "./photo";
@@ -24,7 +26,14 @@ const label = "mb-1 block text-xs uppercase tracking-wider text-cream-dim";
 const publicUrl = (path: string) =>
   /^(\/|https?:)/.test(path) ? path : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/item-images/${path}`;
 
-export function ListingForm({ item }: { item?: AdminItem }) {
+interface Props {
+  item?: AdminItem;
+  /** Shown when the page knows these aren't set up, so the buttons can explain. */
+  autofillReady: boolean;
+  etsyReady: boolean;
+}
+
+export function ListingForm({ item, autofillReady, etsyReady }: Props) {
   const router = useRouter();
   const [saving, startSave] = useTransition();
   const [format, setFormat] = useState<Format>(item?.format ?? "vhs");
@@ -44,6 +53,14 @@ export function ListingForm({ item }: { item?: AdminItem }) {
     for (const img of item?.images ?? []) init[img.role] = { path: img.path, src: img.src, width: img.width, height: img.height, state: "done" };
     return init;
   });
+  const [etsyTitle, setEtsyTitle] = useState(item?.etsyTitle ?? "");
+  const [etsyDescription, setEtsyDescription] = useState(item?.etsyDescription ?? "");
+  const [etsyTags, setEtsyTags] = useState(item?.etsyTags.join(", ") ?? "");
+  const [filling, startFill] = useTransition();
+  const [fill, setFill] = useState<{ error?: string; result?: AutofillResult } | null>(null);
+  // Set once "Save + send to Etsy" saves a new listing, so later saves update it.
+  const [savedId, setSavedId] = useState(item?.id);
+  const [etsy, setEtsy] = useState<{ error?: string; url?: string; warning?: string } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -65,10 +82,42 @@ export function ListingForm({ item }: { item?: AdminItem }) {
   }
 
   const uploading = Object.values(slots).some((s) => s.state === "uploading");
+  const uploadedImages = () =>
+    ROLES.flatMap(({ role }) => {
+      const s = slots[role];
+      return s.state === "done" && s.path ? [{ role, path: s.path, width: s.width ?? 1, height: s.height ?? 1 }] : [];
+    });
 
-  function save(status: "draft" | "active") {
+  /** Reads the photos with Claude and fills in the form. Condition, sealed and notes stay as typed. */
+  function runAutofill() {
+    setFill(null);
+    startFill(async () => {
+      const res = await autofillListing({ images: uploadedImages(), format, condition, sealed, notes });
+      if (!res.ok) {
+        setFill({ error: res.error });
+        return;
+      }
+      const r = res.result;
+      setFormat(r.format);
+      if (r.title) setTitle(r.title);
+      if (r.creator) setCreator(r.creator);
+      if (r.releaseYear) setYear(String(r.releaseYear));
+      if (r.genres.length) setGenres(r.genres.join(", "));
+      if (r.tags.length) setTags(r.tags.join(", "));
+      if (r.priceCents) setPrice((r.priceCents / 100).toFixed(2));
+      setEtsyTitle(r.etsyTitle);
+      setEtsyDescription(r.etsyDescription);
+      setEtsyTags(r.etsyTags.join(", "));
+      setErrors({});
+      setFill({ result: r });
+    });
+  }
+
+  const etsyId = item?.etsyListingId && /^\d+$/.test(item.etsyListingId) ? item.etsyListingId : null;
+
+  function formInput(status: "draft" | "active"): Partial<ListingInput> {
     const input: Partial<ListingInput> = {
-      id: item?.id,
+      id: savedId,
       format,
       title,
       creator,
@@ -83,11 +132,16 @@ export function ListingForm({ item }: { item?: AdminItem }) {
       featured,
       accent: colors.accent,
       ground: colors.ground,
-      images: ROLES.flatMap(({ role }) => {
-        const s = slots[role];
-        return s.state === "done" && s.path ? [{ role, path: s.path, width: s.width ?? 1, height: s.height ?? 1 }] : [];
-      }),
+      images: uploadedImages(),
+      etsyTitle,
+      etsyDescription,
+      etsyTags: etsyTags.split(","),
     };
+    return input;
+  }
+
+  function save(status: "draft" | "active") {
+    const input = formInput(status);
     startSave(async () => {
       const res = await saveListing(input);
       if (!res.ok) {
@@ -95,6 +149,32 @@ export function ListingForm({ item }: { item?: AdminItem }) {
         return;
       }
       router.push(`/admin?saved=${encodeURIComponent(res.slug)}`);
+      router.refresh();
+    });
+  }
+
+  /** Saves the listing (keeping its shop status), then creates an Etsy draft from it. */
+  function saveAndSendToEtsy() {
+    const input = formInput(item?.status === "active" ? "active" : "draft");
+    const errs: Record<string, string> = {};
+    if (!etsyTitle.trim()) errs.etsyTitle = "Add an Etsy title.";
+    if (!etsyDescription.trim()) errs.etsyDescription = "Add an Etsy description.";
+    if (Number(year) && !isEtsyVintage(Number(year))) errs.releaseYear = "Etsy only allows vintage items: 20 years or older.";
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      return;
+    }
+    setEtsy(null);
+    startSave(async () => {
+      const saved = await saveListing(input);
+      if (!saved.ok) {
+        setErrors(saved.errors);
+        return;
+      }
+      setErrors({});
+      setSavedId(saved.id);
+      const res = await sendToEtsy(saved.id);
+      setEtsy(res.ok ? { url: res.url, warning: res.warning } : { error: res.error });
       router.refresh();
     });
   }
@@ -176,6 +256,38 @@ export function ListingForm({ item }: { item?: AdminItem }) {
           {err("images")}
         </fieldset>
 
+        <div className="rounded-md border border-teal/40 bg-teal/5 p-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={runAutofill}
+              disabled={!autofillReady || filling || uploading || slots.front.state !== "done"}
+              className="rounded-md bg-teal px-4 py-2 font-display text-night hover:brightness-110 disabled:opacity-50"
+            >
+              {filling ? "Reading the photos…" : "✨ Fill in from photos"}
+            </button>
+            <p className="flex-1 text-xs text-cream-dim">
+              {!autofillReady
+                ? "Autofill needs a Claude API key (ANTHROPIC_API_KEY)."
+                : "Pick the condition and add your notes first. Claude fills in the rest, following your rules in Settings. Check everything before you publish."}
+            </p>
+          </div>
+          {fill?.error && <p className="mt-2 text-sm text-tape">{fill.error}</p>}
+          {fill?.result && (
+            <div className="mt-3 space-y-2 text-sm">
+              {fill.result.priceReasoning && <p><span className="text-cream-dim">Price:</span> {fill.result.priceReasoning}</p>}
+              {fill.result.checkThese.length > 0 && (
+                <div>
+                  <p className="text-mustard">Double-check:</p>
+                  <ul className="ml-5 list-disc text-cream-dim">
+                    {fill.result.checkThese.map((c) => <li key={c}>{c}</li>)}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className={label} htmlFor="title">Title</label>
@@ -222,6 +334,53 @@ export function ListingForm({ item }: { item?: AdminItem }) {
             <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} className="h-4 w-4 accent-pink" /> Staff pick (shown on the home page)
           </label>
         </div>
+
+        <details open={Boolean(etsyTitle || etsyDescription)} className="rounded-md border border-night-3 p-3">
+          <summary className="cursor-pointer font-display">Etsy listing</summary>
+          <div className="mt-3 space-y-4">
+            <div>
+              <label className={label} htmlFor="etsyTitle">Etsy title ({etsyTitle.length}/{ETSY_TITLE_MAX})</label>
+              <input id="etsyTitle" maxLength={ETSY_TITLE_MAX} value={etsyTitle} onChange={(e) => setEtsyTitle(e.target.value)} className={field} />
+              {err("etsyTitle")}
+            </div>
+            <div>
+              <label className={label} htmlFor="etsyDescription">Etsy description</label>
+              <textarea id="etsyDescription" rows={8} value={etsyDescription} onChange={(e) => setEtsyDescription(e.target.value)} className={field} />
+              {err("etsyDescription")}
+            </div>
+            <div>
+              <label className={label} htmlFor="etsyTags">
+                Etsy tags ({cleanEtsyTags(etsyTags).length}/{ETSY_TAGS_MAX}, up to 20 characters each)
+              </label>
+              <input id="etsyTags" value={etsyTags} onChange={(e) => setEtsyTags(e.target.value)} placeholder="vhs, 90s horror, cult classic" className={field} />
+            </div>
+            {etsyId || etsy?.url ? (
+              <p className="text-sm">
+                On Etsy as a draft.{" "}
+                <a href={etsy?.url ?? `https://www.etsy.com/your/shops/me/listing-editor/edit/${etsyId}`} target="_blank" rel="noreferrer" className="text-teal underline">
+                  Open it in Etsy to publish ↗
+                </a>
+                <span className="block text-xs text-cream-dim">Changes saved here don&apos;t update Etsy. Edit them there.</span>
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={saveAndSendToEtsy}
+                  disabled={!etsyReady || saving || uploading || filling}
+                  className="rounded-md bg-[#f1641e] px-4 py-2 font-display text-white hover:brightness-110 disabled:opacity-50"
+                >
+                  {saving ? "Working…" : "Save + send to Etsy as a draft"}
+                </button>
+                <p className="flex-1 text-xs text-cream-dim">
+                  {etsyReady ? "Creates a draft in your Etsy shop with these photos. You review and publish it on Etsy." : "Connect your Etsy shop in Settings first."}
+                </p>
+              </div>
+            )}
+            {etsy?.warning && <p className="text-sm text-mustard">{etsy.warning}</p>}
+            {etsy?.error && <p className="rounded-md bg-tape/20 p-3 text-sm text-tape">{etsy.error}</p>}
+          </div>
+        </details>
 
         {errors.form && <p className="rounded-md bg-tape/20 p-3 text-sm text-tape">{errors.form}</p>}
 

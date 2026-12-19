@@ -1,0 +1,64 @@
+import { Suspense } from "react";
+import { requireAdmin } from "@/lib/admin";
+import { autofillConfigured } from "@/lib/autofill";
+import {
+  etsyConfigured,
+  getConnection,
+  listMediaTaxonomy,
+  listProcessingProfiles,
+  listShippingProfiles,
+  type ProcessingProfile,
+  type ShippingProfile,
+  type TaxonomyOption,
+} from "@/lib/etsy-client";
+import { getRules } from "@/lib/settings";
+import { SettingsForm, type EtsyOptions } from "@/components/admin/SettingsForm";
+
+export default function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
+  return (
+    <>
+      <h1 className="mb-4 font-display text-2xl">Listing settings</h1>
+      <Suspense fallback={<p className="font-crt text-2xl text-cream-dim">LOADING…</p>}>
+        <Settings searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+const NOTICES: Record<string, string> = {
+  connected: "Your Etsy shop is connected.",
+  cancelled: "Etsy connection cancelled.",
+  expired: "That sign-in took too long or came from another browser. Try connecting again.",
+  failed: "Etsy didn't finish connecting. Check the app's callback URL and keys, then try again.",
+  "not-configured": "Add ETSY_KEYSTRING and ETSY_SHARED_SECRET to the site's settings first.",
+};
+
+async function Settings({ searchParams }: { searchParams: PageProps<"/admin/settings">["searchParams"] }) {
+  await requireAdmin();
+  const status = (await searchParams).etsy;
+  const [rules, connection] = await Promise.all([getRules(), etsyConfigured() ? getConnection() : null]);
+
+  let options: EtsyOptions | null = null;
+  let optionsError: string | null = null;
+  if (connection) {
+    try {
+      const [shipping, processing, taxonomy]: [ShippingProfile[], ProcessingProfile[], TaxonomyOption[]] = await Promise.all([
+        listShippingProfiles(),
+        listProcessingProfiles(),
+        listMediaTaxonomy(),
+      ]);
+      options = { shipping, processing, taxonomy };
+    } catch (e) {
+      optionsError = e instanceof Error ? e.message : "Couldn't load your Etsy shop's settings.";
+    }
+  }
+
+  return (
+    <SettingsForm
+      initial={rules}
+      notice={typeof status === "string" ? NOTICES[status] ?? null : null}
+      claudeReady={autofillConfigured()}
+      etsy={{ configured: etsyConfigured(), connection, options, optionsError }}
+    />
+  );
+}

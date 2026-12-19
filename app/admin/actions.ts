@@ -4,10 +4,17 @@ import { randomUUID } from "node:crypto";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { getAdminItem } from "@/lib/admin-data";
+import { autofill, autofillConfigured, type AutofillRequest } from "@/lib/autofill";
+import type { AutofillResult } from "@/lib/autofill-shape";
 import { sendShippedEmail } from "@/lib/email";
+import { buildEtsyDraft } from "@/lib/etsy";
+import { createDraftListing, disconnect, EtsyError, etsyConfigured, etsyEditUrl, uploadListingImage } from "@/lib/etsy-client";
 import { slugify, uniqueSlug, validateListing, type ListingInput } from "@/lib/listing";
+import { normalizeRules, type ListingRules } from "@/lib/rules";
+import { getRules, saveRules } from "@/lib/settings";
 import { serviceDb } from "@/lib/supabase/service";
-import type { ItemStatus } from "@/lib/types";
+import { CONDITIONS, FORMATS, type ImageRole, type ItemStatus } from "@/lib/types";
 
 // Every action here starts with requireAdmin(): server actions are public
 // endpoints, so the check can't live only in the page.
@@ -60,6 +67,9 @@ export async function saveListing(input: Partial<ListingInput>): Promise<SaveRes
     featured: v.featured,
     accent: v.accent,
     ground: v.ground,
+    etsy_title: v.etsyTitle || null,
+    etsy_description: v.etsyDescription || null,
+    etsy_tags: v.etsyTags,
     updated_at: new Date().toISOString(),
   };
 
@@ -121,4 +131,112 @@ export async function markShipped(orderId: string, trackingNumber: string) {
     .select("email")
     .maybeSingle();
   if (order?.email) await sendShippedEmail(order.email, tracking);
+}
+
+// ---- Claude autofill -------------------------------------------------------
+
+export type AutofillResponse = { ok: true; result: AutofillResult } | { ok: false; error: string };
+
+/** Reads the uploaded photos with Claude and drafts the listing, following the seller's rules. */
+export async function autofillListing(req: AutofillRequest): Promise<AutofillResponse> {
+  await requireAdmin();
+  if (!autofillConfigured()) return { ok: false, error: "Autofill needs a Claude API key. Add ANTHROPIC_API_KEY to the site's settings." };
+  const roles: ImageRole[] = ["front", "back", "spine", "inside", "disc", "detail"];
+  const images = (Array.isArray(req.images) ? req.images : [])
+    .filter((i) => i && roles.includes(i.role) && typeof i.path === "string" && /^items\/[\w\-/]+\.jpg$/.test(i.path))
+    .slice(0, 6);
+  if (!images.some((i) => i.role === "front")) return { ok: false, error: "Add a front photo first. Autofill reads the photos." };
+  try {
+    const result = await autofill(
+      {
+        images,
+        format: FORMATS.includes(req.format) ? req.format : "vhs",
+        condition: CONDITIONS.includes(req.condition) ? req.condition : "Very Good",
+        sealed: Boolean(req.sealed),
+        notes: String(req.notes ?? "").slice(0, 2000),
+      },
+      await getRules(),
+    );
+    return { ok: true, result };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Autofill failed. Try again." };
+  }
+}
+
+// ---- Settings ----------------------------------------------------------------
+
+export async function saveListingRules(rules: ListingRules): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  return { ok: await saveRules(normalizeRules(rules)) };
+}
+
+export async function disconnectEtsy() {
+  await requireAdmin();
+  await disconnect();
+}
+
+// ---- Etsy ----------------------------------------------------------------------
+
+export type EtsyResponse = { ok: true; url: string; warning?: string } | { ok: false; error: string };
+
+/** Creates an Etsy draft from a saved listing, with its photos. The seller publishes it on Etsy. */
+export async function sendToEtsy(itemId: string): Promise<EtsyResponse> {
+  await requireAdmin();
+  if (!etsyConfigured()) return { ok: false, error: "Etsy isn't set up yet. Add ETSY_KEYSTRING and ETSY_SHARED_SECRET to the site's settings." };
+  const item = await getAdminItem(itemId);
+  if (!item) return { ok: false, error: "That listing no longer exists." };
+  if (item.etsyListingId === "pending") return { ok: false, error: "This item is already being sent to Etsy. Refresh in a moment." };
+  if (item.etsyListingId) return { ok: true, url: etsyEditUrl(item.etsyListingId), warning: "This item is already on Etsy." };
+
+  const { etsy } = await getRules();
+  const taxonomyId = etsy.taxonomyId[item.format];
+  const shippingProfileId = etsy.shippingProfileId[item.format];
+  if (!taxonomyId || !shippingProfileId || !etsy.readinessStateId)
+    return { ok: false, error: "Pick the Etsy category, shipping profile and processing time in Settings first." };
+
+  let body;
+  try {
+    body = buildEtsyDraft(item, { taxonomyId, shippingProfileId, readinessStateId: etsy.readinessStateId });
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "This listing isn't ready for Etsy." };
+  }
+
+  // Claim the item first so a double tap can't create two Etsy drafts.
+  const db = serviceDb();
+  const { data: claimed } = await db
+    .from("items")
+    .update({ etsy_listing_id: "pending", etsy_sent_at: new Date().toISOString() })
+    .eq("id", item.id)
+    .is("etsy_listing_id", null)
+    .select("id");
+  if (!claimed?.length) return { ok: false, error: "This item is already being sent to Etsy." };
+
+  let listingId: number;
+  try {
+    listingId = await createDraftListing(body);
+  } catch (e) {
+    await db.from("items").update({ etsy_listing_id: null, etsy_sent_at: null }).eq("id", item.id);
+    return { ok: false, error: e instanceof EtsyError ? `Etsy said: ${e.message}` : "Couldn't reach Etsy. Try again." };
+  }
+  await db.from("items").update({ etsy_listing_id: String(listingId) }).eq("id", item.id);
+
+  // Photos in shop order: front first, so it becomes the Etsy thumbnail.
+  const order: ImageRole[] = ["front", "back", "spine", "inside", "disc", "detail"];
+  const photos = [...item.images].filter((i) => !/^(\/|https?:)/.test(i.path)).sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+  let failed = 0;
+  for (const [n, img] of photos.entries()) {
+    try {
+      const { data } = await db.storage.from("item-images").download(img.path);
+      if (!data) throw new Error("missing");
+      await uploadListingImage(listingId, data, n + 1, `${item.title} ${item.format.toUpperCase()}, ${img.role}`);
+    } catch {
+      failed++;
+    }
+  }
+  updateTag("catalog");
+  return {
+    ok: true,
+    url: etsyEditUrl(listingId),
+    warning: failed ? `The draft is on Etsy, but ${failed} photo${failed > 1 ? "s" : ""} didn't upload. Add ${failed > 1 ? "them" : "it"} in Etsy.` : undefined,
+  };
 }

@@ -1,6 +1,13 @@
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin";
 import { ListingForm } from "@/components/admin/ListingForm";
+import { autofillConfigured } from "@/lib/autofill";
+import { etsyConfigured, getConnection } from "@/lib/etsy-client";
+
+// Autofill reads photos with Claude, and sending to Etsy uploads them: give both time.
+export const maxDuration = 120;
+
+const etsyReady = async () => etsyConfigured() && Boolean(await getConnection());
 
 export default function NewListingPage() {
   return (
@@ -15,5 +22,5 @@ export default function NewListingPage() {
 
 async function Gate() {
   await requireAdmin();
-  return <ListingForm />;
+  return <ListingForm autofillReady={autofillConfigured()} etsyReady={await etsyReady()} />;
 }

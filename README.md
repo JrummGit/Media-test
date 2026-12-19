@@ -9,7 +9,7 @@ A custom storefront for vintage VHS tapes, cassettes and CDs. Shoppers browse re
 | 1 | Foundation: Next.js, Tailwind, Supabase schema, seed catalog | ✅ |
 | 2 | Browse experience: shop floor, three racks, 3D flip inspector, filters, grid fallback, cart | ✅ |
 | 3 | Stripe Checkout (Apple Pay / cards), flat shipping, holds, webhooks, order emails | ✅ (test mode) |
-| 4 | Admin: phone-first listing upload, Claude autofill, orders, Etsy CSV import | next |
+| 4 | Admin: phone-first listing upload, orders, Claude autofill, Etsy drafts | in progress (Etsy CSV import next) |
 | 5 | Shopper personalization ("Tune in", local signals, ranking) | |
 | 6 | Trend agent (weekly pop-culture report + promotions) | |
 | 7 | Launch polish: SEO, OG images, domain, policy pages | |
@@ -52,6 +52,29 @@ Pulling a case shows a player under it. Nothing plays until the shopper taps Pla
 Sample items use original tunes and footage generated in the browser (`components/players/generated/`). Real listings will use official sources, matched in the admin and approved by you (Phase 4):
 - **Music:** Apple's 30-second preview clips, with the attribution and link Apple requires.
 - **Film:** official trailers from TMDB, played in YouTube's privacy-enhanced embed. Nothing is drawn over YouTube's player, which its rules require.
+
+## Listing from photos (Claude autofill + Etsy)
+
+In the back room, a new listing goes like this:
+
+1. Take the front and back photos (and the spine for VHS). Pick the condition and jot any notes ("tested, plays great", "rental sticker on spine").
+2. Tap **✨ Fill in from photos**. Claude reads the case and fills in the title, artist or studio, year, genres, tags, a suggested price, and an Etsy title, description and 13 tags. It also lists anything it guessed so you can check it. Your condition, sealed and notes are never changed.
+3. Check it over, then **Publish to my shop** and/or **Save + send to Etsy as a draft**. The Etsy draft gets the photos too. Open it in Etsy and publish it there, so nothing goes live on Etsy without you.
+
+**Your rules** live in **Settings**: pricing rules in plain English, title and description style, and a sign-off that's added word for word to every Etsy description. Autofill follows them every time.
+
+Setup:
+- **Claude:** add `ANTHROPIC_API_KEY` (from console.anthropic.com). Each autofill reads 2–3 photos and costs a few cents.
+- **Supabase:** run `supabase/migrations/0006_autofill_and_etsy.sql`.
+- **Etsy:**
+  1. At etsy.com/developers, create an app. Add the callback URL `https://<your-site>/api/etsy/callback`. If `NEXT_PUBLIC_SITE_URL` is set, it must match that address.
+  2. Put the app's keystring and shared secret in `ETSY_KEYSTRING` and `ETSY_SHARED_SECRET`.
+  3. In **Settings → Connect Etsy shop**, approve access. Then pick a processing time, and a shipping profile and Etsy category for each format, and save.
+
+Notes:
+- Etsy only allows resale of **vintage** items, meaning 20 or more years old. Anything newer can be sold in your own shop but not sent to Etsy.
+- Editing a listing here after it's on Etsy doesn't change the Etsy copy. Edit that one on Etsy.
+- Etsy access tokens refresh on their own. If the connection ever lapses (about 90 days unused), reconnect it in Settings.
 
 ## Connecting Supabase
 

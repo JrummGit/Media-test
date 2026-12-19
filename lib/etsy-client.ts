@@ -1,0 +1,209 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { serviceDb } from "@/lib/supabase/service";
+
+/**
+ * Etsy Open API v3. The seller connects their shop once (OAuth with PKCE);
+ * tokens live in the etsy_connection table and refresh themselves.
+ */
+const API = "https://api.etsy.com/v3";
+export const ETSY_SCOPES = ["listings_r", "listings_w", "shops_r"];
+
+export const etsyConfigured = () => Boolean(process.env.ETSY_KEYSTRING && process.env.ETSY_SHARED_SECRET);
+const keystring = () => process.env.ETSY_KEYSTRING!;
+/** Etsy wants "keystring:shared_secret" in x-api-key. */
+const apiKey = () => `${process.env.ETSY_KEYSTRING}:${process.env.ETSY_SHARED_SECRET}`;
+
+export class EtsyError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+const b64url = (buf: Buffer) => buf.toString("base64url");
+
+export function newPkce() {
+  const verifier = b64url(randomBytes(48));
+  return { verifier, challenge: b64url(createHash("sha256").update(verifier).digest()), state: b64url(randomBytes(16)) };
+}
+
+export function authorizeUrl(redirectUri: string, state: string, challenge: string): string {
+  const q = new URLSearchParams({
+    response_type: "code",
+    client_id: keystring(),
+    redirect_uri: redirectUri,
+    scope: ETSY_SCOPES.join(" "),
+    state,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+  });
+  return `https://www.etsy.com/oauth/connect?${q}`;
+}
+
+interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}
+
+async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
+  const res = await fetch(`${API}/public/oauth/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", "x-api-key": apiKey() },
+    body: new URLSearchParams({ client_id: keystring(), ...body }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new EtsyError(await errorText(res, "Etsy didn't accept the sign-in."), res.status);
+  return res.json();
+}
+
+async function errorText(res: Response, fallback: string): Promise<string> {
+  try {
+    const j = await res.json();
+    return j.error_description || j.error || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export interface EtsyConnection {
+  userId: number;
+  shopId: number;
+  shopName: string | null;
+}
+
+/** Finishes the OAuth sign-in: swaps the code for tokens and stores them with the shop. */
+export async function completeConnection(code: string, verifier: string, redirectUri: string): Promise<EtsyConnection> {
+  const t = await tokenRequest({ grant_type: "authorization_code", redirect_uri: redirectUri, code, code_verifier: verifier });
+  const me = await call<{ user_id: number; shop_id: number | null }>(t.access_token, "/application/users/me");
+  if (!me.shop_id) throw new EtsyError("That Etsy account doesn't have a shop.", 400);
+  const shop = await call<{ shop_name?: string }>(t.access_token, `/application/shops/${me.shop_id}`).catch(() => ({ shop_name: undefined }));
+  const { error } = await serviceDb().from("etsy_connection").upsert({
+    id: 1,
+    user_id: me.user_id,
+    shop_id: me.shop_id,
+    shop_name: shop.shop_name ?? null,
+    access_token: t.access_token,
+    refresh_token: t.refresh_token,
+    expires_at: new Date(Date.now() + t.expires_in * 1000).toISOString(),
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new EtsyError("Connected, but couldn't save the connection. Has migration 0006 been run?", 500);
+  return { userId: me.user_id, shopId: me.shop_id, shopName: shop.shop_name ?? null };
+}
+
+export async function getConnection(): Promise<EtsyConnection | null> {
+  const { data } = await serviceDb().from("etsy_connection").select("user_id, shop_id, shop_name").eq("id", 1).maybeSingle();
+  return data ? { userId: data.user_id, shopId: data.shop_id, shopName: data.shop_name } : null;
+}
+
+export async function disconnect() {
+  await serviceDb().from("etsy_connection").delete().eq("id", 1);
+}
+
+/** A live access token, refreshed when it's within a minute of expiring. */
+async function accessToken(): Promise<{ token: string; shopId: number }> {
+  const db = serviceDb();
+  const { data } = await db.from("etsy_connection").select("*").eq("id", 1).maybeSingle();
+  if (!data) throw new EtsyError("Connect your Etsy shop in Settings first.", 401);
+  if (new Date(data.expires_at).getTime() - Date.now() > 60_000) return { token: data.access_token, shopId: data.shop_id };
+  let t: TokenResponse;
+  try {
+    t = await tokenRequest({ grant_type: "refresh_token", refresh_token: data.refresh_token });
+  } catch {
+    throw new EtsyError("The Etsy connection has expired. Reconnect your shop in Settings.", 401);
+  }
+  await db
+    .from("etsy_connection")
+    .update({
+      access_token: t.access_token,
+      refresh_token: t.refresh_token,
+      expires_at: new Date(Date.now() + t.expires_in * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+  return { token: t.access_token, shopId: data.shop_id };
+}
+
+async function call<T>(token: string | null, path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("x-api-key", apiKey());
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  const res = await fetch(`${API}${path}`, { ...init, headers, cache: "no-store" });
+  if (!res.ok) throw new EtsyError(await errorText(res, `Etsy returned an error (${res.status}).`), res.status);
+  return res.json();
+}
+
+/** Calls the API as the connected shop. `path` may use {shop_id}. */
+async function shopCall<T>(path: string, init?: RequestInit): Promise<T> {
+  const { token, shopId } = await accessToken();
+  return call<T>(token, path.replace("{shop_id}", String(shopId)), init);
+}
+
+export interface ShippingProfile {
+  id: number;
+  title: string;
+}
+export interface ProcessingProfile {
+  id: number;
+  label: string;
+}
+export interface TaxonomyOption {
+  id: number;
+  path: string;
+}
+
+export async function listShippingProfiles(): Promise<ShippingProfile[]> {
+  const r = await shopCall<{ results: { shipping_profile_id: number; title: string }[] }>("/application/shops/{shop_id}/shipping-profiles");
+  return r.results.map((p) => ({ id: p.shipping_profile_id, title: p.title }));
+}
+
+export async function listProcessingProfiles(): Promise<ProcessingProfile[]> {
+  const r = await shopCall<{
+    results: { readiness_state_id: number; readiness_state: string; min_processing_time?: number; max_processing_time?: number; processing_time_unit?: string }[];
+  }>("/application/shops/{shop_id}/readiness-state-definitions");
+  return r.results.map((p) => {
+    const unit = p.processing_time_unit?.replace(/s$/, "") ?? "day";
+    const time = p.min_processing_time != null ? `${p.min_processing_time}–${p.max_processing_time} ${unit}s` : "";
+    return { id: p.readiness_state_id, label: [p.readiness_state.replace(/_/g, " "), time].filter(Boolean).join(", ") };
+  });
+}
+
+interface TaxonomyNode {
+  id: number;
+  name: string;
+  children?: TaxonomyNode[];
+}
+
+/** Etsy's media categories (VHS, cassettes, CDs and their neighbours), with full paths. */
+export async function listMediaTaxonomy(): Promise<TaxonomyOption[]> {
+  const r = await call<{ results: TaxonomyNode[] }>(null, "/application/seller-taxonomy/nodes");
+  const out: TaxonomyOption[] = [];
+  const walk = (n: TaxonomyNode, trail: string[]) => {
+    const path = [...trail, n.name];
+    if (!n.children?.length && /vhs|video|cassette|\bcds?\b|compact disc|movies|music|recorded/i.test(path.join(" "))) out.push({ id: n.id, path: path.join(" > ") });
+    n.children?.forEach((c) => walk(c, path));
+  };
+  r.results.forEach((n) => walk(n, []));
+  return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Creates a draft listing and returns its id. */
+export async function createDraftListing(body: Record<string, unknown>): Promise<number> {
+  const r = await shopCall<{ listing_id: number }>("/application/shops/{shop_id}/listings", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return r.listing_id;
+}
+
+export async function uploadListingImage(listingId: number, image: Blob, rank: number, altText: string) {
+  const form = new FormData();
+  form.append("image", image, `photo-${rank}.jpg`);
+  form.append("rank", String(rank));
+  form.append("alt_text", altText.slice(0, 500));
+  await shopCall(`/application/shops/{shop_id}/listings/${listingId}/images`, { method: "POST", body: form });
+}
+
+export const etsyEditUrl = (listingId: number | string) => `https://www.etsy.com/your/shops/me/listing-editor/edit/${listingId}`;

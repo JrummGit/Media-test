@@ -14,6 +14,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           <Link href="/admin" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">LISTINGS</Link>
           <Link href="/admin/listings/new" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">+ NEW</Link>
           <Link href="/admin/orders" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">ORDERS</Link>
+          <Link href="/admin/settings" className="rounded px-2 py-0.5 text-cream-dim hover:bg-night-3 hover:text-cream">SETTINGS</Link>
         </nav>
       </div>
       {children}

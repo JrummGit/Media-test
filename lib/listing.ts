@@ -1,4 +1,5 @@
 /** Shared, pure listing rules for the admin form and its server actions. */
+import { cleanEtsyTags } from "@/lib/etsy";
 import { CONDITIONS, FORMATS, type Condition, type Format, type ImageRole } from "@/lib/types";
 
 export interface ListingImageInput {
@@ -26,6 +27,10 @@ export interface ListingInput {
   accent: string | null;
   ground: string | null;
   images: ListingImageInput[];
+  /** Etsy's own copy: Etsy has its own title and tag rules. */
+  etsyTitle: string;
+  etsyDescription: string;
+  etsyTags: string[];
 }
 
 export type ValidationResult = { ok: true; value: ListingInput } | { ok: false; errors: Record<string, string> };
@@ -109,6 +114,9 @@ export function validateListing(input: Partial<ListingInput>, now = new Date()):
       accent: input.accent && HEX.test(input.accent) ? input.accent : null,
       ground: input.ground && HEX.test(input.ground) ? input.ground : null,
       images: images.map((i) => ({ role: i.role, path: i.path, width: Math.round(i.width) || 1, height: Math.round(i.height) || 1 })),
+      etsyTitle: (input.etsyTitle ?? "").trim().slice(0, 140),
+      etsyDescription: (input.etsyDescription ?? "").trim().slice(0, 10_000),
+      etsyTags: cleanEtsyTags(input.etsyTags ?? []),
     },
   };
 }
