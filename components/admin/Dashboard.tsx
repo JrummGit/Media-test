@@ -241,6 +241,9 @@ export function DashboardView({
               Lower the price to move it, or turn off auto-renew in Etsy so it expires instead of renewing.
             </span>
           </p>
+          <Link href="/admin/slow-movers" className="inline-block rounded-md bg-teal px-4 py-2 font-display text-night hover:brightness-110">
+            ✨ Get suggestions to help these sell
+          </Link>
           <ul className="divide-y divide-night-3 rounded-lg border border-night-3 bg-night-2/60">
             {slow.items.slice(0, 8).map(({ listing: l, months }) => (
               <SlowRow key={l.listing_id} l={l} months={months} />

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { inventoryWithPrice, type EtsyInventory } from "@/lib/refresh-shape";
 import type { EtsyListing, EtsyReceipt } from "@/lib/sheet";
 import { serviceDb } from "@/lib/supabase/service";
 
@@ -251,4 +252,34 @@ export async function touchConnection(): Promise<boolean> {
   if (!etsyConfigured() || !(await getConnection())) return false;
   await accessToken();
   return true;
+}
+
+/** One listing as it is on Etsy now. */
+export async function getListing(listingId: number): Promise<EtsyListing> {
+  return shopCall<EtsyListing>(`/application/listings/${listingId}`);
+}
+
+/** Changes a listing's title, tags or auto-renew. Tags are sent comma-separated. */
+export async function updateListing(listingId: number, fields: { title?: string; tags?: string[]; should_auto_renew?: boolean }) {
+  const body = new URLSearchParams();
+  if (fields.title !== undefined) body.set("title", fields.title);
+  if (fields.tags !== undefined) body.set("tags", fields.tags.join(","));
+  if (fields.should_auto_renew !== undefined) body.set("should_auto_renew", String(fields.should_auto_renew));
+  if (![...body.keys()].length) return;
+  await shopCall(`/application/shops/{shop_id}/listings/${listingId}`, { method: "PATCH", body });
+}
+
+/**
+ * Sets a listing's price through its inventory. Throws with a readable message
+ * when the listing has variations with their own prices.
+ */
+export async function setListingPrice(listingId: number, priceCents: number, fallbackReadiness: number | null) {
+  const inv = await shopCall<EtsyInventory>(`/application/listings/${listingId}/inventory`);
+  const body = inventoryWithPrice(inv, priceCents, fallbackReadiness);
+  if (!body) throw new EtsyError("This listing has more than one price (variations). Change its price in Etsy.", 422);
+  await shopCall(`/application/listings/${listingId}/inventory`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }

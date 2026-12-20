@@ -24,6 +24,7 @@ export interface EtsyListing {
   updated_timestamp?: number;
   /** Etsy renews it for another $0.20 every four months while unsold. */
   should_auto_renew?: boolean;
+  description?: string;
 }
 
 export interface EtsyTransaction {

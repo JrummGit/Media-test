@@ -102,6 +102,10 @@ It also has buttons for **+ New listing** and your Google Sheet. Paste the sheet
 
 The new-listing form also checks the shop after autofill (or with **Check Etsy for this title**) and lists any listing that looks like the same item, including sold-out ones and what they sold for.
 
+### Helping slow movers sell
+
+**✨ Get suggestions to help these sell** on the dashboard opens `/admin/slow-movers`. Pick up to 8 listings and Claude suggests a lower price, a better title and fuller tags (and, for cheap items nobody wants, turning off auto-renew), using your pricing rules, the listing's favorites and age, and what similar items in your shop sold for. Nothing changes on Etsy until you tick the changes you want and apply them, and each applied change can be undone. Prices never go up, never drop below half, and never go below your cost plus Etsy's fees. Listings with variations need their price changed in Etsy itself.
+
 ### Staying awake
 
 `vercel.json` runs `/api/keepalive` once a day (Vercel Cron). It reads the database so the free Supabase project doesn't pause after a quiet week, and uses the Etsy connection so it doesn't lapse after 90 days. Set `CRON_SECRET` in Vercel to make the route answer only Vercel's own calls.
