@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { etsyOnly } from "@/lib/mode";
 import { getAdminItem } from "@/lib/admin-data";
 import { autofill, autofillConfigured, type AutofillRequest } from "@/lib/autofill";
 import type { AutofillResult } from "@/lib/autofill-shape";
@@ -42,8 +43,11 @@ export async function saveListing(input: Partial<ListingInput>): Promise<SaveRes
   // Keep an existing listing's web address; new ones get a readable, unique one.
   let slug: string;
   if (v.id) {
-    const { data: existing } = await db.from("items").select("slug, status").eq("id", v.id).maybeSingle();
+    const { data: existing } = await db.from("items").select("slug, status, etsy_listing_id").eq("id", v.id).maybeSingle();
     if (!existing) return { ok: false, errors: { form: "That listing no longer exists." } };
+    // In Etsy-only mode a sent item is finished here; saving over it would mix up two items.
+    if (etsyOnly() && existing.etsy_listing_id)
+      return { ok: false, errors: { form: "This item is already on Etsy. Start a new listing for your next item, and edit this one on Etsy." } };
     if (existing.status === "sold" || existing.status === "reserved")
       return { ok: false, errors: { form: "This item is sold or being bought right now, so it can't be edited." } };
     slug = existing.slug;

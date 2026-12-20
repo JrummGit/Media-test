@@ -250,6 +250,10 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
 
   const err = (k: string) => errors[k] && <p className="mt-1 text-xs text-tape">{errors[k]}</p>;
 
+  // Once an item is on Etsy, Etsy holds the listing: this form is done with it.
+  const sentUrl = etsy?.url ?? (etsyId ? `https://www.etsy.com/your/shops/me/listing-editor/edit/${etsyId}` : null);
+  const locked = etsyOnly && Boolean(sentUrl);
+
   return (
     <div className={etsyOnly ? "max-w-2xl" : "grid gap-8 lg:grid-cols-[1fr_minmax(0,22rem)]"}>
       <form
@@ -259,6 +263,25 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
           save(etsyOnly ? "draft" : "active");
         }}
       >
+        {locked && (
+          <div className="space-y-3 rounded-md border border-teal/50 bg-teal/10 p-4">
+            <p className="font-display text-lg">✓ {item ? "This one is on Etsy" : "Sent to Etsy as a draft"}</p>
+            <p className="text-sm text-cream-dim">
+              It&apos;s done here. Review and publish it on Etsy, and make any changes there. For your next item, start a fresh listing.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {/* A full page load on purpose, so nothing from this item carries over. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/admin/listings/new" className="rounded-md bg-pink px-4 py-2 font-display text-white hover:brightness-110">
+                + Start the next listing
+              </a>
+              <a href={sentUrl!} target="_blank" rel="noreferrer" className="rounded-md border border-night-3 px-4 py-2 hover:border-teal">
+                Open it in Etsy ↗
+              </a>
+            </div>
+          </div>
+        )}
+        <fieldset disabled={locked} className={`min-w-0 space-y-5 ${locked ? "opacity-60" : ""}`}>
         <fieldset>
           <legend className={label}>Format</legend>
           <div className="flex gap-2">
@@ -474,6 +497,7 @@ export function ListingForm({ item, autofillReady, etsyReady, etsyOnly }: Props)
             </span>
           )}
         </div>
+        </fieldset>
       </form>
 
       {!etsyOnly && <aside className="lg:sticky lg:top-24 lg:self-start">
