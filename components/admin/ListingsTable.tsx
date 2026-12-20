@@ -25,7 +25,8 @@ const STATUS_STYLE: Record<string, string> = {
   sold: "bg-tape/20 text-tape",
 };
 
-export function ListingsTable({ items, etsyOnly }: { items: AdminItem[]; etsyOnly: boolean }) {
+/** `embedded`: shown inside another page, without its own heading and filters. */
+export function ListingsTable({ items, etsyOnly, embedded = false }: { items: AdminItem[]; etsyOnly: boolean; embedded?: boolean }) {
   const FILTERS: readonly Filter[] = etsyOnly ? ETSY_FILTERS : SHOP_FILTERS;
   const [filter, setFilter] = useState<Filter>("all");
   const [pending, start] = useTransition();
@@ -36,12 +37,12 @@ export function ListingsTable({ items, etsyOnly }: { items: AdminItem[]; etsyOnl
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {!embedded && <div className="mb-4 flex flex-wrap items-center gap-2">
         <h1 className="mr-auto font-display text-2xl">Listings</h1>
         <Link href="/admin/listings/new" className="rounded-md bg-pink px-4 py-2 font-display text-white hover:brightness-110">
           + New listing
         </Link>
-      </div>
+      </div>}
 
       {samples > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-mustard/40 bg-mustard/10 p-3 text-sm">
@@ -63,13 +64,13 @@ export function ListingsTable({ items, etsyOnly }: { items: AdminItem[]; etsyOnl
         </div>
       )}
 
-      <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto" role="group" aria-label="Filter by status">
+      {!embedded && <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto" role="group" aria-label="Filter by status">
         {FILTERS.map((f) => (
           <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className={`shrink-0 rounded-full border px-3 py-0.5 font-crt text-lg uppercase ${filter === f ? "border-mustard text-mustard" : "border-night-3 text-cream-dim"}`}>
             {f} ({counts[f]})
           </button>
         ))}
-      </div>
+      </div>}
 
       {shown.length === 0 ? (
         <p className="py-10 text-center text-cream-dim">Nothing here yet.</p>

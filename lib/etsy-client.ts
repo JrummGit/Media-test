@@ -219,11 +219,12 @@ export async function uploadListingImage(listingId: number, image: Blob, rank: n
 }
 
 /** Every listing in the shop that the seller can still see, across states. */
-export async function listAllListings(): Promise<EtsyListing[]> {
+/** Every listing in the shop, in every state. `images` adds each listing's photos (for thumbnails). */
+export async function listAllListings(opts: { images?: boolean } = {}): Promise<EtsyListing[]> {
   const out: EtsyListing[] = [];
   for (const state of ["active", "draft", "sold_out", "expired", "inactive"]) {
     for (let offset = 0; offset < 10_000; offset += 100) {
-      const r = await shopCall<{ results: EtsyListing[] }>(`/application/shops/{shop_id}/listings?state=${state}&limit=100&offset=${offset}`);
+      const r = await shopCall<{ results: EtsyListing[] }>(`/application/shops/{shop_id}/listings?state=${state}&limit=100&offset=${offset}${opts.images ? "&includes=Images" : ""}`);
       out.push(...r.results);
       if (r.results.length < 100) break;
     }
