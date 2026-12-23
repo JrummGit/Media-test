@@ -29,7 +29,7 @@ export function think(S, s, lvl, rnd) {
       if (near && near[0] < 32) {
         if (!s.dekeCd && rnd(S) < (0.12 + lvl * 0.45) * (1 - PASS * 0.15)) { b |= B.DEKE; const side = Math.sign(s.y - near[1].y) || 1; return { x: dir * 0.7, y: side * 0.7, b }; }
       }
-      const open = mates.filter((m) => m !== s && !m.down).map((m) => { const gap = foes.reduce((g, v) => Math.min(g, hyp(v.x - m.x, v.y - m.y)), 200); return [gap + (m.role === 'finisher' ? 30 : 0) + (m.star ? 12 : 0) + (m.x - s.x) * dir * 0.35 - Math.max(0, hyp(m.x - s.x, m.y - s.y) - 200), m]; }).sort((m, n) => n[0] - m[0])[0];
+      const open = mates.filter((m) => m !== s && !m.down).map((m) => { const gap = foes.reduce((g, v) => Math.min(g, hyp(v.x - m.x, v.y - m.y)), 200); return [gap + (m.role === 'finisher' ? 30 : 0) + (m.x - s.x) * dir * 0.35 - Math.max(0, hyp(m.x - s.x, m.y - s.y) - 200), m]; }).sort((m, n) => n[0] - m[0])[0];
       if (open && open[0] > 42 - PASS * 8 && rnd(S) < (near && near[0] < 38 ? 0.35 : 0.07 + Math.max(0, PASS) * 0.05) * (0.5 + lvl) * (1 + PASS * 0.28) * (role === 'finisher' ? 0.5 : 1)) { b |= B.PASS; return { x: open[1].x - s.x, y: open[1].y - s.y, b }; }
       if (rnd(S) < 0.15) A.lane = (rnd(S) - 0.5) * 130;
     }
@@ -98,7 +98,7 @@ export function thinkFight(S, F, i, rnd) {
 // --- computer coaches -------------------------------------------------------
 // Runs outside the match's own random stream, so pass any () => 0..1.
 // Measured by tools/cardpower.js: goals per game from playing the card every shift.
-const WORTH = { freeze: 2.9, trap: 1.9, ghost: 2, blink: 2, clip: 2, quake: 2, train: 1.8, hustle: 1.4, counter: 1.4, refs: 1.1, payback: 1, charge: 1, sticks: 0.9, slick: 0.9, screen: 1.3, wall: 0.8, ankles: 0.7, tape: 0.7, eye: 0.9, coin: 0.6, gloves: 0.6, onetimer: 0.7, chirp: 0.2, banana: 0.8, snap: 0.8, cannon: 0.9, garbage: 0.6, party: 0.8, magnet: 0.3, slash: 0.1, message: 0.6, legs: 0.6, rally: 0.7, encore: 0.8, pump: 3, called: 1.6, burn: 1.4, judge: 1.6, reel: 1.4, nolook: 1.4, heads: 1.3 };
+const WORTH = { freeze: 2.9, trap: 1.9, ghost: 2, blink: 2, clip: 2, quake: 2, train: 1.8, hustle: 1.4, counter: 1.4, refs: 1.1, payback: 1, charge: 1, sticks: 0.9, slick: 0.9, screen: 1.3, wall: 0.8, ankles: 0.7, tape: 0.7, eye: 0.9, coin: 0.6, gloves: 0.6, onetimer: 0.7, chirp: 0.2, banana: 0.8, snap: 0.8, cannon: 0.9, garbage: 0.6, party: 0.8, magnet: 0.3, slash: 0.1, message: 0.6, legs: 0.6, rally: 0.7, encore: 0.8, pump: 3 };
 const LASTING = { code: 0.8, howitzer: 0.7, pads: 0.7, mitts: 0.5, roar: 0.4 }; // whole-game value, best early
 export function coachPick(S, t, skill, r) {
   const T = S.T[t], me = S.sk.filter((s) => s.team === t && !s.g), d = S.score[t] - S.score[1 - t], left = S.shifts - S.shift;

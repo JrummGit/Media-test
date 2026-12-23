@@ -80,20 +80,6 @@ export const CARDS = {
   refs: { name: 'Ref, C’mon!', icon: 'whistle', cost: 2, kind: 'def', rare: 2, text: 'One of their skaters sits out this shift.', up: 'One of their skaters sits out this shift.', upCost: 1,
     play: ({ S, o, A }) => A.box(S, A.pick(S, A.on(S, o)), 14, 'Two minutes for diving!') },
 
-  // Superstar cards: never in a deck you build. A team's superstar brings the one for their trait.
-  called: { name: 'Called Shot', icon: 'eye', cost: 1, kind: 'shot', rare: 3, star: 1, text: 'Your superstar shoots on sight, and it’s a cannon they can’t read.', up: 'As before, and it’s good for two cannons.',
-    play: ({ sk, u }) => { sk.fl.snap = 1; sk.fl.acc = 0.2; sk.fl.cannon = u ? 2 : 1; } },
-  burn: { name: 'Burn Them Wide', icon: 'wing', cost: 1, kind: 'skill', rare: 3, star: 1, text: 'Your superstar skates 30% faster this shift.', up: 'Your superstar skates 45% faster this shift.',
-    play: ({ sk, u }) => { sk.fl.fast = u ? 1.45 : 1.3; } },
-  judge: { name: 'Judge and Jury', icon: 'fist', cost: 1, kind: 'hit', rare: 3, star: 1, text: 'Your superstar floors everyone they hit and can’t be hit back.', up: 'As before, and they’re 15% faster.',
-    play: ({ sk, u }) => { sk.fl.hunt = sk.fl.slam = 99; sk.ghost = 1e9; if (u) sk.fl.fast = 1.15; } },
-  reel: { name: 'Highlight Reel', icon: 'star', cost: 1, kind: 'skill', rare: 3, star: 1, text: 'Your superstar can’t be hit or poked. Gain 1 Hype.', up: 'As before, 12% faster, and gain 2 Hype.',
-    play: ({ S, t, sk, u, A }) => { sk.ghost = 1e9; if (u) sk.fl.fast = 1.12; A.hype(S, t, u ? 2 : 1); } },
-  nolook: { name: 'No-Look', icon: 'stick', cost: 1, kind: 'skill', rare: 3, star: 1, text: 'Passes can’t be picked off, and become deadly one-timers.', up: 'As before, and your superstar is 15% faster.',
-    play: ({ S, t, sk, u, A }) => { A.buff(S, t, 'tape', 1); S.T[t].fl.one = 2; if (u) sk.fl.fast = 1.15; } },
-  heads: { name: 'Inside Their Heads', icon: 'talk', cost: 1, kind: 'chaos', rare: 3, star: 1, text: 'They lose 3 Hype, gain 30 Grudge and skate 8% slower.', up: 'They lose 5 Hype, gain 40 Grudge and skate 12% slower.',
-    play: ({ S, t, o, sk, u, A }) => { S.T[o].hype = Math.max(0, S.T[o].hype - (u ? 5 : 3)); A.grudge(S, o, u ? 40 : 30); A.buff(S, o, 'speed', u ? 0.88 : 0.92); A.chirp(S, sk); } },
-
   // Chaos and engine
   slick: { name: 'Zamboni Leak', icon: 'drop', cost: 1, kind: 'chaos', rare: 0, text: 'Slicks in your end trip opponents.', up: 'Bigger slicks in your end trip opponents.',
     play: ({ S, t, u, A }) => { for (let i = 0; i < 3; i++) S.haz.push({ x: t ? 640 - 130 - i * 60 : 130 + i * 60, y: 45 + A.rnd(S) * 130, r: u ? 26 : 19, team: t }); } },
@@ -110,15 +96,14 @@ export const CARDS = {
     play: ({ S, t, o, u, A }) => { const h = A.rnd(S) < 0.5; A.buff(S, h ? t : o, 'speed', h ? (u ? 1.3 : 1.2) : 1.1); A.ev(S, 'say', 320, 110, h ? 'Heads!' : 'Tails!'); } },
 };
 export const KINDS = { hit: 'Hit', shot: 'Shot', skill: 'Finesse', def: 'Defence', chaos: 'Chaos', power: 'All game' };
-export const RARITY = ['Common', 'Uncommon', 'Rare', 'Superstar'];
-export const STAR_CARD = { sniper: 'called', speedster: 'burn', enforcer: 'judge', dangler: 'reel', playmaker: 'nolook', pest: 'heads' };
+export const RARITY = ['Common', 'Uncommon', 'Rare'];
 
 // Deck entries are strings: "hustle", or "hustle+" once upgraded.
 export const cardOf = (e) => {
   const u = e.endsWith('+'), id = u ? e.slice(0, -1) : e, c = CARDS[id];
   return { ...c, id, u, cost: u && c.upCost !== undefined ? c.upCost : c.cost, gain: (u ? c.upGain : c.gain) ?? 0, text: u ? c.up : c.text, name: c.name + (u ? '+' : '') };
 };
-export const validCard = (e) => typeof e === 'string' && Object.hasOwn(CARDS, e.replace(/\+$/, '')) && !CARDS[e.replace(/\+$/, '')].star;
+export const validCard = (e) => typeof e === 'string' && Object.hasOwn(CARDS, e.replace(/\+$/, ''));
 
 // Power-ups: permanent for a season run.
 export const GEAR = {
@@ -135,7 +120,6 @@ export const GEAR = {
   tickets: { name: 'Season Tickets', icon: 'coin', text: '20 more cash after every win.' },
   medkit: { name: 'Orange Slices', icon: 'star', text: 'Resting heals one more heart.' },
   whistle: { name: 'Stolen Whistle', icon: 'whistle', text: 'Your penalties last half as long.' },
-  armband: { name: 'Black Armband', icon: 'heart', earned: 1, text: 'For the one you lost. First shift of every game: 1 more Energy.' },
   drum: { name: 'Bass Drum', icon: 'horn', text: 'Earn Hype 15% faster.', mod: { hype: 1.15 } },
 };
 

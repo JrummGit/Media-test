@@ -1,6 +1,5 @@
 // Teams, players, traits and the computer-run clubs.
 import { validCard, PRESET_DECKS, DECK_SIZE } from './cards.js';
-import { cleanCar } from './career.js';
 import { cleanPlay, playOf, SIG_MAX } from './style.js';
 
 export const STATS = ['Speed', 'Shot', 'Power', 'Hands'];
@@ -47,7 +46,7 @@ const G = (name, num, style, skin) => ({ name, num, style, skin });
 export const defaultTeam = () => ({
   name: 'Northgate Comets', abbr: 'COM', c: ['#2459c9', '#f4f1e4', '#f2b632'], pat: 1, logo: 0,
   sk: [P('Marlow', 9, [5, 4, 3, 4], 'dangler', [1, 1, 3, 0, 0]), P('Brick', 44, [3, 3, 7, 3], 'enforcer', [3, 0, 0, 1, 2]), P('Sable', 17, [4, 6, 2, 4], 'sniper', [4, 3, 0, 4, 0])],
-  g: G('Oona', 31, 'butterfly', 0), play: playOf('Balanced'), star: 0,
+  g: G('Oona', 31, 'butterfly', 0), play: playOf('Balanced'),
 });
 
 export const CLUBS = [
@@ -61,16 +60,16 @@ export const CLUBS = [
     play: { d: [0, 2, 1, -1, 2], r: ['free', 'free', 'finisher'], s: ['solo', 'glass'] },
     sk: [P('Zip', 99, [7, 3, 1, 5], 'speedster', [4, 4, 6, 2, 0]), P('Arcade', 64, [5, 4, 2, 5], 'dangler', [2, 1, 7, 1, 0]), P('Static', 21, [6, 5, 2, 3], 'sniper', [0, 0, 5, 4, 1])], g: G('Glitch', 0, 'acrobat', 3) },
   { name: 'Saint Orrin Monks', abbr: 'ORR', c: ['#6b4fa0', '#ece6d2', '#c9a13b'], pat: 5, logo: 9, theme: 'temple', deck: 'The Trap', blurb: 'Patience is a weapon.',
-    star: 1, play: { d: [1, -1, -2, -2, -1], r: ['free', 'free', 'anchor'], s: ['bend', 'pounce'] },
+    play: { d: [1, -1, -2, -2, -1], r: ['free', 'free', 'anchor'], s: ['bend', 'pounce'] },
     sk: [P('Hush', 4, [4, 3, 4, 5], 'playmaker', [3, 5, 0, 2, 2]), P('Vesper', 12, [4, 5, 3, 4], 'sniper', [1, 5, 0, 2, 0]), P('Tome', 40, [3, 3, 6, 4], 'pest', [4, 5, 0, 2, 2])], g: G('Abbot', 33, 'butterfly', 1) },
   { name: 'Grimhold Reapers', abbr: 'GRM', c: ['#24262e', '#e6e6e6', '#b8242c'], pat: 3, logo: 2, theme: 'arena', deck: 'Bruisers', blurb: 'Rivals. They remember last year.',
-    star: 2, play: { d: [0, 1, 2, 2, 0], r: ['free', 'hunter', 'net'], s: ['villain', 'blood'] },
+    play: { d: [0, 1, 2, 2, 0], r: ['free', 'hunter', 'net'], s: ['villain', 'blood'] },
     sk: [P('Grave', 66, [4, 4, 6, 2], 'enforcer', [0, 2, 0, 0, 1]), P('Hex', 13, [5, 5, 3, 3], 'pest', [6, 1, 5, 2, 0]), P('Omen', 88, [4, 6, 3, 3], 'sniper', [2, 4, 4, 2, 3])], g: G('Coffin', 35, 'handler', 6) },
   { name: 'Emberfall Drakes', abbr: 'EMB', c: ['#c7341f', '#f6a821', '#3a1420'], pat: 2, logo: 3, theme: 'temple', deck: 'Snipers', blurb: 'Every shot leaves a scorch mark.',
     play: { d: [0, 2, 0, 0, 1], r: ['finisher', 'free', 'net'], s: ['volume', 'glass'] },
     sk: [P('Scorch', 10, [4, 7, 2, 3], 'sniper', [5, 4, 4, 2, 0]), P('Flint', 27, [5, 5, 3, 3], 'speedster', [2, 0, 2, 4, 1]), P('Kiln', 55, [3, 5, 5, 3], 'enforcer', [3, 5, 0, 0, 2])], g: G('Ash', 29, 'acrobat', 4) },
   { name: 'Fjordheim Ravagers', abbr: 'FJD', c: ['#2f6f8f', '#dfe9ee', '#b5862b'], pat: 1, logo: 7, theme: 'pond', deck: 'Chaos', blurb: 'Rivals. The horns are load-bearing.',
-    star: 1, play: { d: [-2, 1, 1, 1, 2], r: ['free', 'net', 'free'], s: ['grind', 'villain'] },
+    play: { d: [-2, 1, 1, 1, 2], r: ['free', 'net', 'free'], s: ['grind', 'villain'] },
     sk: [P('Skald', 7, [4, 4, 5, 3], 'pest', [0, 1, 3, 5, 2]), P('Ulf', 91, [3, 4, 7, 2], 'enforcer', [1, 1, 4, 5, 2]), P('Runa', 3, [5, 5, 3, 3], 'playmaker', [0, 3, 3, 5, 0])], g: G('Troll', 32, 'butterfly', 5) },
   { name: 'The Gilded Dynasty', abbr: 'GLD', c: ['#e3b23c', '#5a1a3a', '#fff6d8'], pat: 5, logo: 5, theme: 'arena', deck: 'Snipers', boss: true, blurb: 'Eleven straight Cups. Yours to end.',
     play: { d: [2, 0, 1, 0, 1], r: ['finisher', 'free', 'net'], s: ['tictac', 'hot'] },
@@ -82,21 +81,19 @@ const int = (v, lo, hi, d = lo) => (Number.isFinite(+v) ? Math.max(lo, Math.min(
 const str = (v, n, d) => (typeof v === 'string' && v.trim() ? v.replace(/[\p{C}]/gu, '').slice(0, n) : d);
 const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
 
-export function cleanSkater(p, d, free = false) {
-  p = p && typeof p === 'object' ? p : d;
-  const st = STATS.map((_, k) => int(p.st?.[k], 1, free ? 10 : STAT_MAX, 4));
-  if (!free) while (st[0] + st[1] + st[2] + st[3] > STAT_BUDGET) st[st.indexOf(Math.max(...st))]--;
-  return { name: str(p.name, 12, d.name), num: int(p.num, 0, 99), st, trait: Object.hasOwn(TRAITS, p.trait) ? p.trait : 'sniper',
-    skin: int(p.skin, 0, SKINS.length - 1), hair: int(p.hair, 0, HAIRS.length - 1), hairc: int(p.hairc, 0, HAIRC.length - 1), head: int(p.head, 0, HEADS.length - 1), beard: int(p.beard, 0, BEARDS.length - 1), car: cleanCar(p.car) };
-}
 // Teams arrive from share codes and from other players, so rebuild every field.
 // `free` lifts the points budget (season training goes past it).
 export function cleanTeam(t, free = false) {
   const d = defaultTeam();
   if (!t || typeof t !== 'object') return d;
   const out = { name: str(t.name, 24, d.name), abbr: str(t.abbr, 3, 'TM').toUpperCase(), c: [0, 1, 2].map((i) => hex(t.c?.[i], d.c[i])), pat: int(t.pat, 0, PATTERNS.length - 1), logo: int(t.logo, 0, LOGO_NAMES.length - 1) };
-  out.sk = [0, 1, 2].map((i) => cleanSkater(t.sk?.[i], d.sk[i], free));
-  out.star = int(t.star, free ? -1 : 0, 2, 0);
+  out.sk = [0, 1, 2].map((i) => {
+    const p = t.sk?.[i] ?? d.sk[i];
+    const st = STATS.map((_, k) => int(p.st?.[k], 1, free ? 10 : STAT_MAX, 4));
+    if (!free) while (st[0] + st[1] + st[2] + st[3] > STAT_BUDGET) st[st.indexOf(Math.max(...st))]--;
+    return { name: str(p.name, 12, d.sk[i].name), num: int(p.num, 0, 99), st, trait: Object.hasOwn(TRAITS, p.trait) ? p.trait : 'sniper',
+      skin: int(p.skin, 0, SKINS.length - 1), hair: int(p.hair, 0, HAIRS.length - 1), hairc: int(p.hairc, 0, HAIRC.length - 1), head: int(p.head, 0, HEADS.length - 1), beard: int(p.beard, 0, BEARDS.length - 1) };
+  });
   const g = t.g ?? d.g;
   out.g = { name: str(g.name, 12, d.g.name), num: int(g.num, 0, 99), style: Object.hasOwn(GOALIES, g.style) ? g.style : 'butterfly', skin: int(g.skin, 0, SKINS.length - 1) };
   out.play = cleanPlay(t.play, free ? 9 : SIG_MAX);
