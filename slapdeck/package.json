@@ -1,0 +1,12 @@
+{
+  "name": "slapdeck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "balance": "node tools/balance.js"
+  },
+  "dependencies": { "ws": "^8.18.0" }
+}

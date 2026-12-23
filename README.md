@@ -2,6 +2,8 @@
 
 A custom storefront for vintage VHS tapes, cassettes and CDs. Shoppers browse real racks (a VHS wall, a cassette spinner and a CD crate), pull a case out, and flip it front, spine and back using the seller's own scans.
 
+The hockey card game in [`slapdeck/`](slapdeck/README.md) is a separate project that lives in this repository.
+
 ## Status
 
 | Phase | What | State |
