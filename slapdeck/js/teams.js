@@ -1,5 +1,6 @@
 // Teams, players, traits and the computer-run clubs.
 import { validCard, PRESET_DECKS, DECK_SIZE } from './cards.js';
+import { cleanPlay, playOf, SIG_MAX } from './style.js';
 
 export const STATS = ['Speed', 'Shot', 'Power', 'Hands'];
 export const STAT_BUDGET = 16;   // points shared between the four stats
@@ -45,25 +46,33 @@ const G = (name, num, style, skin) => ({ name, num, style, skin });
 export const defaultTeam = () => ({
   name: 'Northgate Comets', abbr: 'COM', c: ['#2459c9', '#f4f1e4', '#f2b632'], pat: 1, logo: 0,
   sk: [P('Marlow', 9, [5, 4, 3, 4], 'dangler', [1, 1, 3, 0, 0]), P('Brick', 44, [3, 3, 7, 3], 'enforcer', [3, 0, 0, 1, 2]), P('Sable', 17, [4, 6, 2, 4], 'sniper', [4, 3, 0, 4, 0])],
-  g: G('Oona', 31, 'butterfly', 0),
+  g: G('Oona', 31, 'butterfly', 0), play: playOf('Balanced'),
 });
 
 export const CLUBS = [
   { name: 'Puddle Pond Ducks', abbr: 'DUK', c: ['#4f9d54', '#f7e8a4', '#e2792c'], pat: 0, logo: 6, theme: 'pond', deck: 'Danglers', blurb: 'Mostly here for the snacks.',
+    play: { d: [1, -1, -1, -1, 1], r: ['free', 'anchor', 'finisher'], s: ['comeback', 'hot'] },
     sk: [P('Quill', 8, [4, 3, 3, 4], 'playmaker', [0, 0, 1, 3, 0]), P('Mudge', 22, [3, 3, 5, 3], 'pest', [2, 2, 2, 0, 1]), P('Dab', 5, [4, 4, 2, 4], 'speedster', [1, 4, 3, 2, 0])], g: G('Waddle', 1, 'acrobat', 1) },
   { name: 'Rivet City Foundry', abbr: 'RIV', c: ['#8a4b2c', '#d9d2c0', '#2b2a30'], pat: 2, logo: 3, theme: 'arena', deck: 'Bruisers', blurb: 'They hit first and also second.',
+    play: { d: [-1, 0, 1, 2, 0], r: ['hunter', 'free', 'free'], s: ['blood', 'heavy'] },
     sk: [P('Anvil', 77, [2, 3, 7, 3], 'enforcer', [1, 5, 0, 1, 2]), P('Torque', 6, [3, 4, 6, 3], 'enforcer', [3, 0, 0, 0, 3]), P('Cinder', 13, [5, 4, 4, 3], 'pest', [2, 3, 4, 4, 0])], g: G('Boiler', 30, 'butterfly', 2) },
   { name: 'Neon Harbour Volt', abbr: 'VLT', c: ['#d5338f', '#1fd1c8', '#1c1840'], pat: 4, logo: 1, theme: 'neon', deck: 'Danglers', blurb: 'Fast, loud, allergic to defence.',
+    play: { d: [0, 2, 1, -1, 2], r: ['free', 'free', 'finisher'], s: ['solo', 'glass'] },
     sk: [P('Zip', 99, [7, 3, 1, 5], 'speedster', [4, 4, 6, 2, 0]), P('Arcade', 64, [5, 4, 2, 5], 'dangler', [2, 1, 7, 1, 0]), P('Static', 21, [6, 5, 2, 3], 'sniper', [0, 0, 5, 4, 1])], g: G('Glitch', 0, 'acrobat', 3) },
   { name: 'Saint Orrin Monks', abbr: 'ORR', c: ['#6b4fa0', '#ece6d2', '#c9a13b'], pat: 5, logo: 9, theme: 'temple', deck: 'The Trap', blurb: 'Patience is a weapon.',
+    play: { d: [1, -1, -2, -2, -1], r: ['free', 'free', 'anchor'], s: ['bend', 'pounce'] },
     sk: [P('Hush', 4, [4, 3, 4, 5], 'playmaker', [3, 5, 0, 2, 2]), P('Vesper', 12, [4, 5, 3, 4], 'sniper', [1, 5, 0, 2, 0]), P('Tome', 40, [3, 3, 6, 4], 'pest', [4, 5, 0, 2, 2])], g: G('Abbot', 33, 'butterfly', 1) },
   { name: 'Grimhold Reapers', abbr: 'GRM', c: ['#24262e', '#e6e6e6', '#b8242c'], pat: 3, logo: 2, theme: 'arena', deck: 'Bruisers', blurb: 'Rivals. They remember last year.',
+    play: { d: [0, 1, 2, 2, 0], r: ['free', 'hunter', 'net'], s: ['villain', 'blood'] },
     sk: [P('Grave', 66, [4, 4, 6, 2], 'enforcer', [0, 2, 0, 0, 1]), P('Hex', 13, [5, 5, 3, 3], 'pest', [6, 1, 5, 2, 0]), P('Omen', 88, [4, 6, 3, 3], 'sniper', [2, 4, 4, 2, 3])], g: G('Coffin', 35, 'handler', 6) },
   { name: 'Emberfall Drakes', abbr: 'EMB', c: ['#c7341f', '#f6a821', '#3a1420'], pat: 2, logo: 3, theme: 'temple', deck: 'Snipers', blurb: 'Every shot leaves a scorch mark.',
+    play: { d: [0, 2, 0, 0, 1], r: ['finisher', 'free', 'net'], s: ['volume', 'glass'] },
     sk: [P('Scorch', 10, [4, 7, 2, 3], 'sniper', [5, 4, 4, 2, 0]), P('Flint', 27, [5, 5, 3, 3], 'speedster', [2, 0, 2, 4, 1]), P('Kiln', 55, [3, 5, 5, 3], 'enforcer', [3, 5, 0, 0, 2])], g: G('Ash', 29, 'acrobat', 4) },
   { name: 'Fjordheim Ravagers', abbr: 'FJD', c: ['#2f6f8f', '#dfe9ee', '#b5862b'], pat: 1, logo: 7, theme: 'pond', deck: 'Chaos', blurb: 'Rivals. The horns are load-bearing.',
+    play: { d: [-2, 1, 1, 1, 2], r: ['free', 'net', 'free'], s: ['grind', 'villain'] },
     sk: [P('Skald', 7, [4, 4, 5, 3], 'pest', [0, 1, 3, 5, 2]), P('Ulf', 91, [3, 4, 7, 2], 'enforcer', [1, 1, 4, 5, 2]), P('Runa', 3, [5, 5, 3, 3], 'playmaker', [0, 3, 3, 5, 0])], g: G('Troll', 32, 'butterfly', 5) },
   { name: 'The Gilded Dynasty', abbr: 'GLD', c: ['#e3b23c', '#5a1a3a', '#fff6d8'], pat: 5, logo: 5, theme: 'arena', deck: 'Snipers', boss: true, blurb: 'Eleven straight Cups. Yours to end.',
+    play: { d: [2, 0, 1, 0, 1], r: ['finisher', 'free', 'net'], s: ['tictac', 'hot'] },
     sk: [P('Regent', 1, [5, 6, 4, 5], 'sniper', [1, 0, 3, 6, 0]), P('Duchess', 11, [6, 4, 3, 6], 'dangler', [3, 3, 0, 6, 0]), P('Baron', 50, [4, 4, 7, 4], 'enforcer', [0, 5, 0, 6, 3])], g: G('Monarch', 100 - 1, 'butterfly', 2) },
 ];
 export const clubDeck = (club) => PRESET_DECKS[club.deck];
@@ -87,6 +96,7 @@ export function cleanTeam(t, free = false) {
   });
   const g = t.g ?? d.g;
   out.g = { name: str(g.name, 12, d.g.name), num: int(g.num, 0, 99), style: Object.hasOwn(GOALIES, g.style) ? g.style : 'butterfly', skin: int(g.skin, 0, SKINS.length - 1) };
+  out.play = cleanPlay(t.play, free ? 9 : SIG_MAX);
   return out;
 }
 export function cleanDeck(d) {

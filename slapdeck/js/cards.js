@@ -15,7 +15,7 @@ export const CARDS = {
     play: ({ S, t, o, sk, u, A }) => { A.grudge(S, o, u ? 35 : 20); A.hype(S, t, u ? 2 : 1); A.chirp(S, sk); } },
   gloves: { name: 'Drop the Gloves', icon: 'glove', cost: 1, kind: 'hit', rare: 1, aim: 1, text: 'Pick a fight. Win it to fire up your whole team.', up: 'Pick a fight and land the first punch. Win to fire up.',
     play: ({ sk, u }) => { sk.fl.brawl = u ? 2 : 1; } },
-  code: { name: 'Enforcer’s Code', icon: 'skull', cost: 2, kind: 'power', rare: 1, text: 'All game: checks hit 35% harder, +25 fight health.', up: 'All game: checks hit 50% harder, +40 fight health.',
+  code: { name: 'Enforcer’s Code', icon: 'skull', cost: 2, kind: 'power', sty: 'hit', rare: 1, text: 'All game: checks hit 35% harder, +25 fight health.', up: 'All game: checks hit 50% harder, +40 fight health.',
     play: ({ S, t, u, A }) => { A.keep(S, t, 'check', u ? 1.5 : 1.35); A.keep(S, t, 'fight', u ? 40 : 25); } },
   slash: { name: 'Slash', icon: 'stick', cost: 0, kind: 'hit', rare: 0, text: 'Chop down their puck carrier. 25% chance of a penalty.', up: 'Chop down their puck carrier. 10% chance of a penalty.',
     on: 'near', fire: ({ S, sk, u, A }) => { const v = A.carrier(S); if (v) A.floor(S, v, 170); if (A.rnd(S) < (u ? 0.1 : 0.25)) A.box(S, sk, 10, 'Slashing!'); } },
@@ -43,7 +43,7 @@ export const CARDS = {
     play: ({ S, t, u, A }) => { S.T[t].fl.clip = 1; A.buff(S, t, 'shot', u ? 1.35 : 1.2); } },
   onetimer: { name: 'One-Timer', icon: 'bolt', cost: 1, kind: 'shot', rare: 1, text: 'Passes in their end are fired straight at the net.', up: 'As before, and those shots are harder to save.',
     play: ({ S, t, u }) => { S.T[t].fl.one = u ? 2 : 1; } },
-  howitzer: { name: 'Howitzer Season', icon: 'flame', cost: 2, kind: 'power', rare: 1, text: 'All game: shots are 22% harder.', up: 'All game: shots are 35% harder.',
+  howitzer: { name: 'Howitzer Season', icon: 'flame', cost: 2, kind: 'power', sty: 'shot', rare: 1, text: 'All game: shots are 22% harder.', up: 'All game: shots are 35% harder.',
     play: ({ S, t, u, A }) => A.keep(S, t, 'shot', u ? 1.35 : 1.22) },
 
   // Finesse
@@ -57,7 +57,7 @@ export const CARDS = {
     play: ({ sk }) => { sk.ghost = 1e9; } },
   blink: { name: 'Breakaway', icon: 'wing', cost: 2, kind: 'skill', rare: 2, text: 'Win the puck back and that skater is gone, all alone.', up: 'Win the puck back and that skater is gone, all alone.', upCost: 1,
     on: 'gain', fire: ({ S, sk, A }) => A.blink(S, sk, 150) },
-  mitts: { name: 'Silky Mitts', icon: 'glove', cost: 2, kind: 'power', rare: 1, text: 'All game: 5% faster, and dekes come twice as often and earn Hype.', up: 'All game: 5% faster, and dekes come twice as often and earn Hype.', upCost: 1,
+  mitts: { name: 'Silky Mitts', icon: 'glove', cost: 2, kind: 'power', sty: 'skill', rare: 1, text: 'All game: 5% faster, and dekes come twice as often and earn Hype.', up: 'All game: 5% faster, and dekes come twice as often and earn Hype.', upCost: 1,
     play: ({ S, t, A }) => { A.keep(S, t, 'mitts', 1); A.keep(S, t, 'speed', 1.05); } },
   legs: { name: 'Fresh Legs', icon: 'swap', cost: 1, kind: 'skill', rare: 0, text: 'Draw 2 more cards next shift.', up: 'Draw 3 more cards next shift.',
     play: ({ S, t, u }) => { S.T[t].nextDraw += u ? 3 : 2; } },
@@ -65,7 +65,7 @@ export const CARDS = {
   // Defence
   wall: { name: 'Brick Wall', icon: 'wall', cost: 1, kind: 'def', rare: 0, text: 'Your goalie is 40% better this shift.', up: 'Your goalie is 65% better this shift.',
     play: ({ S, t, u, A }) => A.buff(S, t, 'goalie', u ? 1.65 : 1.4) },
-  pads: { name: 'Bigger Pads', icon: 'shield', cost: 2, kind: 'power', rare: 1, text: 'All game: your goalie is 30% better.', up: 'All game: your goalie is 45% better.',
+  pads: { name: 'Bigger Pads', icon: 'shield', cost: 2, kind: 'power', sty: 'def', rare: 1, text: 'All game: your goalie is 30% better.', up: 'All game: your goalie is 45% better.',
     play: ({ S, t, u, A }) => A.keep(S, t, 'goalie', u ? 1.45 : 1.3) },
   sticks: { name: 'Active Sticks', icon: 'stick', cost: 1, kind: 'def', rare: 0, text: 'Pokes reach further and never miss.', up: 'As before, and your team gains 2 Hype.',
     play: ({ S, t, u, A }) => { A.buff(S, t, 'poke', 1.5); if (u) A.hype(S, t, 2); } },
@@ -85,8 +85,8 @@ export const CARDS = {
     play: ({ S, t, u, A }) => { for (let i = 0; i < 3; i++) S.haz.push({ x: t ? 640 - 130 - i * 60 : 130 + i * 60, y: 45 + A.rnd(S) * 130, r: u ? 26 : 19, team: t }); } },
   party: { name: 'Puck Party', icon: 'puck', cost: 1, kind: 'chaos', rare: 2, text: 'Two extra pucks drop in their end. They all count.', up: 'Three extra pucks drop in their end. They all count.',
     play: ({ S, t, u, A }) => A.extraPucks(S, u ? 3 : 2, t) },
-  pump: { name: 'Smelling Salts', icon: 'bolt', cost: 0, gain: 2, upGain: 3, kind: 'power', rare: 0, text: 'Gain 2 Energy right now. Once per game.', up: 'Gain 3 Energy right now. Once per game.', play: () => {} },
-  roar: { name: 'Crowd Roar', icon: 'horn', cost: 1, kind: 'power', rare: 1, text: 'All game: earn Hype 35% faster.', up: 'All game: earn Hype 55% faster.',
+  pump: { name: 'Smelling Salts', icon: 'bolt', cost: 0, gain: 2, upGain: 3, kind: 'power', sty: 'chaos', rare: 0, text: 'Gain 2 Energy right now. Once per game.', up: 'Gain 3 Energy right now. Once per game.', play: () => {} },
+  roar: { name: 'Crowd Roar', icon: 'horn', cost: 1, kind: 'power', sty: 'chaos', rare: 1, text: 'All game: earn Hype 35% faster.', up: 'All game: earn Hype 55% faster.',
     play: ({ S, t, u, A }) => A.keep(S, t, 'hype', u ? 1.55 : 1.35) },
   rally: { name: 'Rally', icon: 'star', cost: 1, kind: 'chaos', rare: 0, text: 'Next shift: 1 more Energy, or 2 if you’re losing.', up: 'Next shift: 2 more Energy, or 3 if you’re losing.',
     play: ({ S, t, o, u }) => { S.T[t].nextEnergy += (u ? 2 : 1) + (S.score[t] < S.score[o] ? 1 : 0); } },
@@ -104,18 +104,6 @@ export const cardOf = (e) => {
   return { ...c, id, u, cost: u && c.upCost !== undefined ? c.upCost : c.cost, gain: (u ? c.upGain : c.gain) ?? 0, text: u ? c.up : c.text, name: c.name + (u ? '+' : '') };
 };
 export const validCard = (e) => typeof e === 'string' && Object.hasOwn(CARDS, e.replace(/\+$/, ''));
-
-// Game plans: each beats the next one round.
-export const PLANS = [
-  { name: 'Rush', icon: 'wing', text: 'Skate and shoot. Beats Grind.', beats: 1 },
-  { name: 'Grind', icon: 'fist', text: 'Hit everyone. Beats Sit back.', beats: 2 },
-  { name: 'Sit back', icon: 'shield', text: 'Protect the net. Beats Rush.', beats: 0 },
-];
-export const STYLES = [
-  { name: 'Jab', icon: 'fist', text: 'Beats Haymaker', beats: 1 },
-  { name: 'Haymaker', icon: 'glove', text: 'Beats Cover up', beats: 2 },
-  { name: 'Cover up', icon: 'shield', text: 'Beats Jab', beats: 0 },
-];
 
 // Power-ups: permanent for a season run.
 export const GEAR = {
@@ -136,10 +124,10 @@ export const GEAR = {
 };
 
 export const CLASSES = {
-  enforcer: { name: 'The Enforcer', icon: 'fist', blurb: 'Hit everything, win the fight, score while they’re short a skater.', deck: ['charge', 'charge', 'charge', 'chirp', 'chirp', 'message', 'slash', 'hustle', 'wall', 'gloves'], gear: 'elbows', kinds: ['hit'], plan: 1 },
-  sniper: { name: 'The Sniper', icon: 'eye', blurb: 'Set up one skater and let them fire.', deck: ['snap', 'snap', 'eye', 'eye', 'hustle', 'hustle', 'wall', 'garbage', 'banana', 'cannon'], gear: 'oldpuck', kinds: ['shot'], plan: 0 },
-  dangler: { name: 'The Dangler', icon: 'skate', blurb: 'Dekes and quick passes build Hype for bigger turns.', deck: ['ankles', 'ankles', 'tape', 'tape', 'hustle', 'hustle', 'eye', 'legs', 'wall', 'mitts'], gear: 'gum', kinds: ['skill'], plan: 0 },
-  wall: { name: 'The Wall', icon: 'wall', blurb: 'Clog the ice, trust your goalie, win 1–0.', deck: ['wall', 'wall', 'wall', 'sticks', 'sticks', 'counter', 'counter', 'slick', 'trap', 'eye'], gear: 'horseshoe', kinds: ['def', 'chaos'], plan: 2 },
+  enforcer: { name: 'The Enforcer', icon: 'fist', blurb: 'Hit everything, win the fight, score while they’re short a skater.', deck: ['charge', 'charge', 'charge', 'chirp', 'chirp', 'message', 'slash', 'hustle', 'wall', 'gloves'], gear: 'elbows', kinds: ['hit'], play: 'Demolition' },
+  sniper: { name: 'The Sniper', icon: 'eye', blurb: 'Set up one skater and let them fire.', deck: ['snap', 'snap', 'eye', 'eye', 'hustle', 'hustle', 'wall', 'garbage', 'banana', 'cannon'], gear: 'oldpuck', kinds: ['shot'], play: 'Run and gun' },
+  dangler: { name: 'The Dangler', icon: 'skate', blurb: 'Dekes and quick passes build Hype for bigger turns.', deck: ['ankles', 'ankles', 'tape', 'tape', 'hustle', 'hustle', 'eye', 'legs', 'wall', 'mitts'], gear: 'gum', kinds: ['skill'], play: 'Tic-tac-toe' },
+  wall: { name: 'The Wall', icon: 'wall', blurb: 'Clog the ice, trust your goalie, win 1–0.', deck: ['wall', 'wall', 'wall', 'sticks', 'sticks', 'counter', 'counter', 'slick', 'trap', 'eye'], gear: 'horseshoe', kinds: ['def', 'chaos'], play: 'Shutdown' },
 };
 export const DECK_SIZE = 12;
 export const PRESET_DECKS = {

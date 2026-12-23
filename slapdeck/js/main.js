@@ -1,8 +1,9 @@
 import { CARDS, CLASSES, GEAR, KINDS, RARITY, PRESET_DECKS, DECK_SIZE, cardOf } from './cards.js';
 import { CLUBS, STATS, STAT_BUDGET, STAT_MAX, TRAITS, GOALIES, SKINS, HAIRC, HAIRS, HEADS, BEARDS, PATTERNS, LOGO_NAMES, THEMES, clubDeck, cleanTeam, cleanDeck, defaultTeam } from './teams.js';
+import { ROLES, SIGS, SIG_MAX, PLAYS, STEPS, playOf, describe } from './style.js';
 import * as run from './run.js';
 import { save, persist, teamCode, readCode } from './store.js';
-import { app, $, esc, cardHTML, btn, paint, screen } from './ui.js';
+import { app, $, esc, cardHTML, btn, dials, sigRow, paint, screen } from './ui.js';
 import { icon, crest } from './sprites.js';
 import { playMatch, stopMatch, demo } from './match.js';
 import { openRoom, newCode, inClaude } from './net.js';
@@ -20,8 +21,8 @@ function home() {
   const R = save.run, live = R && !R.over;
   screen(`<div class="title"><div class="rink"><canvas></canvas></div><div class="veil"></div><div class="front"><div class="logo"><h1>Slap<br>deck</h1><p>Build a deck. Pick your cards. Watch the ice.</p></div>
     <div class="menu">${live ? btn('resume', 'Continue season', 'go wide', `${esc(R.team.abbr)}, stop ${R.row + 1} of ${run.ROWS + 1}`) : btn('season', 'New season', 'go wide', save.cups ? `${save.cups} Cup${save.cups > 1 ? 's' : ''} won` : 'Win the Cup before you run out of hearts')}
-    ${btn('quick', 'Quick game')}${btn('friend', 'Play a friend')}${btn('team', 'My team')}${btn('decks', 'My decks')}${live ? btn('season', 'New season', 'plain sm') : btn('mute', save.mute ? 'Sound: off' : 'Sound: on', 'plain sm')}${btn('help', 'How to play', 'plain sm')}</div></div></div>`,
-  (a) => { sfx.tap(); ({ resume: season, season: classes, quick, friend, team: () => editor(), decks, help, mute: () => { setMute(!save.mute); persist(); home(); } })[a]?.(); });
+    ${btn('quick', 'Quick game')}${btn('friend', 'Play a friend')}${btn('style', 'My playstyle', 'wide', describe(save.team.play.d))}${btn('team', 'My team')}${btn('decks', 'My decks')}${live ? btn('season', 'New season', 'plain sm') : btn('mute', save.mute ? 'Sound: off' : 'Sound: on', 'plain sm')}${btn('help', 'How to play', 'plain sm')}</div></div></div>`,
+  (a) => { sfx.tap(); ({ resume: season, season: classes, quick, friend, team: () => editor(), style: () => playstyle(save.team, home), decks, help, mute: () => { setMute(!save.mute); persist(); home(); } })[a]?.(); });
   const d = Object.values(PRESET_DECKS), c = CLUBS[Math.floor(Math.random() * CLUBS.length)]; stopDemo = demo($('.rink canvas'), { teams: [save.team, c], decks: [d[0], clubDeck(c)], shifts: 6, theme: c.theme, seed: seed() });
 }
 
@@ -29,8 +30,8 @@ function help() {
   save.seen = true; persist();
   const p = (i, h, t) => `<div class="win row">${icon(i, '#fffaf0', '#0b2338', 4)}<div class="grow stack" style="gap:5px"><h3>${h}</h3><p>${t}</p></div></div>`;
   page('How to play', p('stick', 'You’re the coach', 'You never steer anyone. Before each 14-second shift you choose what your team will do, then watch it happen.') + p('bolt', 'Spend your energy', 'You get 3 Energy and 5 cards a shift. Tap cards to play them; tap again to take them back. Cards you don’t play are swapped for new ones next shift.')
-    + p('fist', 'Pick a game plan', 'Rush beats Grind, Grind beats Sit back, Sit back beats Rush. Read the other coach right and your team skates 10% faster and gains Hype.') + p('eye', 'Some cards wait', 'Cards with a dashed edge go off at the right moment, like when they carry the puck into your end.')
-    + p('star', 'Hype and Grudge', 'Hits, saves, dekes and passes fill your gold Hype bar. Full means 1 extra Energy next shift. Getting hit fills your red Grudge bar. Full means a fight.') + p('glove', 'Fights', 'Choose Jab, Haymaker or Cover up. It works like rock, paper, scissors, but the bigger skater can take more. The loser sits for 12 seconds.')
+    + p('fist', 'Set your playstyle', 'Five dials decide how your team skates, each skater gets a job, and signatures bend the rules in your favour. There’s no right answer, only what fits your deck. You can turn the dials between shifts.') + p('star', 'Level up a style', `Every card you play counts towards its style. At ${STEPS.join(', ')} cards that style levels up for the rest of the game, so a focused deck snowballs.`) + p('eye', 'Some cards wait', 'Cards with a dashed edge go off at the right moment, like when they carry the puck into your end.')
+    + p('star', 'Hype and Grudge', 'Hits, saves, dekes and passes fill your gold Hype bar. Full means 1 extra Energy next shift. Getting hit fills your red Grudge bar. Full means a fight.') + p('glove', 'Fights', 'Fights play themselves. Power, traits, cards and signatures decide who’s left standing. The loser sits for 12 seconds and the winner’s bench gets fired up.')
     + p('skate', 'Players matter', `Speed and Shot are what they sound like. Power wins checks and fights. Hands help with passing, dekes and steals.`), () => {});
 }
 
@@ -62,6 +63,20 @@ function editor(done = null) {
 }
 async function copy(text, b) { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { const f = $('textarea,.code'); f?.select?.(); b.textContent = 'Press and hold to copy'; } }
 
+// --- playstyle -------------------------------------------------------------------
+// T is the team being changed; in a season its signatures are won, not picked.
+function playstyle(T, back, won = false) {
+  const P = T.play, again = () => { persist(); playstyle(T, back, won); };
+  page('Playstyle', `<p>How your team behaves when nobody’s telling them what to do. Pair it with your deck.</p><h3>Start from</h3><div class="tabs">${Object.entries(PLAYS).map(([k, q]) => `<button class="btn sm ${String(q.d) === String(P.d) && String(q.r) === String(P.r) ? 'on' : ''}" data-act="pre:${k}">${k}</button>`).join('')}</div>
+    <div class="win stack">${dials(P.d)}</div><h3>Jobs</h3>${T.sk.map((s, i) => `<div class="win row"><canvas data-sp="0,${i},2"></canvas><div class="grow stack" style="gap:6px"><h3>${esc(s.name)}</h3><select data-r="${i}" aria-label="Job for ${esc(s.name)}">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${P.r[i] === k ? 'selected' : ''}>${r.name}</option>`).join('')}</select><p>${ROLES[P.r[i]].text}</p></div></div>`).join('')}
+    <h3>Signatures${won ? '' : ` (${P.s.length} of ${SIG_MAX})`}</h3>${won ? `${P.s.map(sigRow).join('') || '<p>None yet.</p>'}<p class="soft">You win more as the season goes on.</p>` : `<p>Pick ${SIG_MAX}. A season starts with only the first one you picked; you win the rest.</p><div class="list">${Object.entries(SIGS).map(([k, s]) => `<button class="btn opt sm ${P.s.includes(k) ? 'on' : ''}" data-act="sig:${k}" aria-pressed="${P.s.includes(k)}">${icon(s.icon, '#ffd25a', '#0b2338', 3)}<span>${s.name}${P.s.includes(k) ? `, ${P.s.indexOf(k) ? '2nd' : '1st'}` : ''}<small>${s.text}</small></span></button>`).join('')}</div>`}`,
+  (a, v) => {
+    if (a === 'dial') { const [i, n] = v.split(',').map(Number); P.d[i] = n; again(); } else if (a === 'pre') { const q = playOf(v); P.d = q.d; P.r = q.r; if (!won) P.s = q.s; again(); }
+    else if (a === 'sig') { if (P.s.includes(v)) P.s = P.s.filter((k) => k !== v); else { if (P.s.length >= SIG_MAX) P.s.shift(); P.s.push(v); } again(); } else if (a === 'back') { persist(); back(); }
+  }, btn('back', 'Done', 'go'), 'back');
+  paint(app, [T]); $('.body').onchange = (e) => { const i = e.target.dataset.r; if (i === undefined) return; P.r[+i] = e.target.value; again(); };
+}
+
 // --- decks ----------------------------------------------------------------------
 let draft = null;
 function decks() {
@@ -76,13 +91,13 @@ function decks() {
   }, btn('save', full ? 'Save deck' : `${draft.length} of ${DECK_SIZE} cards`, 'go', '', !full));
   $('#d-name').onchange = (e) => { D.name = e.target.value.trim().slice(0, 16) || 'My deck'; persist(); decks(); }; $('#d-pre').onchange = (e) => { if (PRESET_DECKS[e.target.value]) { draft = [...PRESET_DECKS[e.target.value]]; decks(); } };
 }
-const deckPick = () => `<h3>Your deck</h3><div class="tabs">${save.decks.map((d, i) => `<button class="btn sm ${i === save.deck ? 'on' : ''}" data-act="deck:${i}">${esc(d.name)}</button>`).join('')}</div>`;
+const deckPick = () => `<div class="win row"><div class="grow"><b>Playstyle: ${describe(save.team.play.d)}</b><br>${save.team.play.s.map((k) => SIGS[k].name).join(', ') || 'No signatures'}</div>${btn('play-style', 'Change', 'sm')}</div><h3>Your deck</h3><div class="tabs">${save.decks.map((d, i) => `<button class="btn sm ${i === save.deck ? 'on' : ''}" data-act="deck:${i}">${esc(d.name)}</button>`).join('')}</div>`;
 
 // --- quick game --------------------------------------------------------------------
 function quick() {
   const q = save.quick; q.club = CLUBS[q.club] ? q.club : 0; q.lvl = LEVELS[q.lvl] ? q.lvl : 1; const seg = (k, arr, on) => `<div class="tabs">${arr.map(([v, l]) => `<button class="btn sm ${on === v ? 'on' : ''}" data-act="q:${k},${v}">${l}</button>`).join('')}</div>`;
-  page('Quick game', `<h3>Difficulty</h3>${seg('lvl', LEVELS.map((l, i) => [i, l.name]), q.lvl)}<h3>Length</h3>${seg('shifts', [[6, 'Short, 6 shifts'], [9, 'Full, 9 shifts']], q.shifts)}${deckPick()}<h3>Opponent</h3><div class="list">${CLUBS.map((c, i) => `<button class="btn opt ${q.club === i ? 'on' : ''}" data-act="q:club,${i}">${crest(c, 4)}<span>${c.name}<small>${c.blurb}</small></span></button>`).join('')}</div>`,
-    (a, v) => { if (a === 'q') { const [k, x] = v.split(','); q[k] = +x; persist(); quick(); } else if (a === 'deck') { save.deck = +v; persist(); quick(); } else if (a === 'play') quickGame(); }, btn('play', 'Face off', 'go'));
+  page('Quick game', `<h3>Difficulty</h3>${seg('lvl', LEVELS.map((l, i) => [i, l.name]), q.lvl)}<h3>Length</h3>${seg('shifts', [[6, 'Short, 6 shifts'], [9, 'Full, 9 shifts']], q.shifts)}${deckPick()}<h3>Opponent</h3><div class="list">${CLUBS.map((c, i) => `<button class="btn opt ${q.club === i ? 'on' : ''}" data-act="q:club,${i}">${crest(c, 4)}<span>${c.name}<small>${describe(c.play.d)}</small></span></button>`).join('')}</div>`,
+    (a, v) => { if (a === 'q') { const [k, x] = v.split(','); q[k] = +x; persist(); quick(); } else if (a === 'deck') { save.deck = +v; persist(); quick(); } else if (a === 'play-style') playstyle(save.team, quick); else if (a === 'play') quickGame(); }, btn('play', 'Face off', 'go'));
 }
 function quickGame() {
   const q = save.quick, c = CLUBS[q.club], L = LEVELS[q.lvl];
@@ -94,7 +109,7 @@ let guest = { team: null, deck: 1 };
 function friend(msg = '') {
   page('Play a friend', `<div class="win stack"><h3>On two devices</h3><p>One of you makes a room, the other types the code. Both bring your own team and deck. Extra friends can join to watch.</p>${deckPick()}${btn('make', 'Make a room', 'go')}<div class="row"><input id="code" type="text" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Room code" aria-label="Room code">${btn('join', 'Join')}</div><p id="msg" class="gold">${esc(msg)}</p></div>
     <div class="win stack"><h3>On this device</h3><p>Pick your cards, then pass it over. Choices stay hidden until both are in.</p>${btn('pass', 'Pass and play')}</div>`,
-  (a, v) => { if (a === 'deck') { save.deck = +v; persist(); friend(); } else if (a === 'make') lobby(newCode(), true); else if (a === 'join') { const c = $('#code').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) lobby(c, false); else $('#msg').textContent = 'Room codes are 4 letters.'; } else if (a === 'pass') passSetup(); });
+  (a, v) => { if (a === 'deck') { save.deck = +v; persist(); friend(); } else if (a === 'play-style') playstyle(save.team, friend); else if (a === 'make') lobby(newCode(), true); else if (a === 'join') { const c = $('#code').value.trim().toUpperCase(); if (/^[A-Z]{4}$/.test(c)) lobby(c, false); else $('#msg').textContent = 'Room codes are 4 letters.'; } else if (a === 'pass') passSetup(); });
 }
 function passSetup() {
   const T = guest.team;
@@ -114,6 +129,7 @@ async function invite(code, b) { // the phone's own share sheet where there is o
 }
 function fromLink() { const m = /^#room-([a-z]{4})$/i.exec(location.hash); if (!m) return false; history.replaceState(null, '', location.pathname + location.search); lobby(m[1].toUpperCase(), false); return true; }
 addEventListener('hashchange', fromLink);
+const VER = 2; // raise when the match plays differently: both devices must run the same rules
 const cid = (() => { try { return sessionStorage.cid ??= Math.random().toString(36).slice(2, 12); } catch { return Math.random().toString(36).slice(2, 12); } })();
 async function lobby(code, host) {
   let mine = null, inGame = false, peers = [], seen = 0, lost = false, hist = { g: 0, i: [] }, shifts = 6; const key = `slapdeck.${code}`;
@@ -122,7 +138,7 @@ async function lobby(code, host) {
   page('Room ' + code, '<p class="mid">Finding the room…</p>', () => friend());
   try { room?.leave(); room = await openRoom(code, (l) => { if (!l) { lost = true; if (mine && !inGame) draw(); } else { peers = l; lost = false; update(); } }); } catch (e) { room = null; friend(e.message); return; }
   mine = room; const hostPeer = () => peers.find((p) => p.p?.host === 1), byCid = (c) => peers.find((p) => p.p?.cid === c);
-  function update() { if (!mine || room !== mine) return; const go = hostPeer()?.p.go; if (go && Number.isInteger(go.g) && go.g > seen && go.h && go.a && Array.isArray(go.teams) && Array.isArray(go.decks)) start(go); else if (!inGame) draw(); }
+  function update() { if (!mine || room !== mine) return; const go = hostPeer()?.p.go; if (go && go.v === VER && Number.isInteger(go.g) && go.g > seen && go.h && go.a && Array.isArray(go.teams) && Array.isArray(go.decks)) start(go); else if (!inGame) draw(); }
   function start(go) {
     seen = go.g; inGame = true; const seat = go.h === cid ? 0 : go.a === cid ? 1 : -1; if (hist.g !== go.g) hist = { g: go.g, i: [], go: host ? go : undefined }; keep(); room.set({ hist: { g: hist.g, i: hist.i } });
     const get = (c) => (i) => { const h = byCid(c)?.p.hist; const v = h?.g === go.g && Array.isArray(h.i) ? h.i[i] : null; return v && typeof v === 'object' ? v : null; }, seats = [go.h, go.a].map((c, t) => (t === seat ? { type: 'me', put(i, v) { hist.i[i] = v; keep(); room.set({ hist: { g: hist.g, i: hist.i } }); } } : { type: 'net', get: get(c) }));
@@ -132,24 +148,24 @@ async function lobby(code, host) {
       endButtons: () => (host ? `<div class="row">${btn('again', 'Rematch', 'go')}${btn('done', 'Back to room', 'plain')}</div>` : `<p class="soft">The host can start a rematch.</p>${btn('done', 'Back to room', 'plain')}`), onQuit: (end, a) => { if (!end) { room.leave(); room = null; friend(); return; } if (a === 'again') begin(); else { stopMatch(); idle(); } } });
   }
   function idle() { inGame = false; draw(); }
-  function begin() { const other = opponent(); if (!other) { idle(); return; } const go = { g: (hist.g || 0) + 1, h: cid, a: other.p.cid, seed: seed(), shifts, theme: THEMES[Math.floor(Math.random() * 4)], teams: [save.team, cleanTeam(other.p.team)], decks: [save.decks[save.deck].cards, cleanDeck(other.p.deck)] }; room.set({ go }); }
+  function begin() { const other = opponent(); if (!other) { idle(); return; } const go = { v: VER, g: (hist.g || 0) + 1, h: cid, a: other.p.cid, seed: seed(), shifts, theme: THEMES[Math.floor(Math.random() * 4)], teams: [save.team, cleanTeam(other.p.team)], decks: [save.decks[save.deck].cards, cleanDeck(other.p.deck)] }; room.set({ go }); }
   const opponent = () => peers.find((p) => !p.me && p.p?.cid && p.p.team);
   function draw() {
-    const o = opponent(), others = peers.filter((p) => p.p?.cid);
+    const o = opponent(), others = peers.filter((p) => p.p?.cid), old = o && o.p.v !== VER;
     page('Room ' + code, `<div class="win stack mid"><p>Room code</p><div class="code">${code}</div><p class="soft">${inClaude() ? 'Friends open this same page, choose Play a friend, and type the code.' : `Friends open ${esc(location.host)}, choose Play a friend, and type the code. Or send them a link straight to this room:`}</p>${inClaude() ? '' : `<input id="invite" type="text" readonly value="${esc(inviteLink(code))}" aria-label="Invite link">${btn('invite', 'Send invite link')}`}</div>${lost ? '<p class="gold mid">Lost the connection. Go back and join again.</p>' : ''}
-      <div class="pick">${others.map((p) => { const t = cleanTeam(p.p.team); return `<div class="win row">${crest(t, 4)}<div class="grow"><h3>${esc(t.name)}</h3><p class="soft">${p.me ? 'You' : 'Friend'}${p.p.host ? ', host' : ''}</p></div></div>`; }).join('')}</div>${o ? '' : '<p class="mid">Waiting for a friend to join…</p>'}${host ? `<h3>Length</h3><div class="tabs">${[[6, 'Short'], [9, 'Full']].map(([n, l]) => `<button class="btn sm ${shifts === n ? 'on' : ''}" data-act="len:${n}">${l}</button>`).join('')}</div>` : ''}`,
-    (a, v, b) => { if (a === 'friend') { room.leave(); room = null; friend(); } else if (a === 'invite') invite(code, b); else if (a === 'len') { shifts = +v; draw(); } else if (a === 'begin') begin(); }, host ? btn('begin', 'Face off', 'go', '', !o) : `<p class="mid">${o ? 'The host starts the game.' : ''}</p>`, 'friend');
+      <div class="pick">${others.map((p) => { const t = cleanTeam(p.p.team); return `<div class="win row">${crest(t, 4)}<div class="grow"><h3>${esc(t.name)}</h3><p class="soft">${p.me ? 'You' : 'Friend'}${p.p.host ? ', host' : ''}</p></div></div>`; }).join('')}</div>${old ? '<p class="gold mid">One of you has an older version of the game. Reload the page on both phones, then join again.</p>' : ''}${o ? '' : '<p class="mid">Waiting for a friend to join…</p>'}${host ? `<h3>Length</h3><div class="tabs">${[[6, 'Short'], [9, 'Full']].map(([n, l]) => `<button class="btn sm ${shifts === n ? 'on' : ''}" data-act="len:${n}">${l}</button>`).join('')}</div>` : ''}`,
+    (a, v, b) => { if (a === 'friend') { room.leave(); room = null; friend(); } else if (a === 'invite') invite(code, b); else if (a === 'len') { shifts = +v; draw(); } else if (a === 'begin') begin(); }, host ? btn('begin', 'Face off', 'go', '', !o || old) : `<p class="mid">${o ? 'The host starts the game.' : ''}</p>`, 'friend');
   }
-  room.set({ cid, nm: save.team.name.slice(0, 24), host: host ? 1 : 0, team: save.team, deck: save.decks[save.deck].cards, hist, ...(host && hist.go ? { go: hist.go } : {}) });
+  room.set({ v: VER, cid, nm: save.team.name.slice(0, 24), host: host ? 1 : 0, team: save.team, deck: save.decks[save.deck].cards, hist, ...(host && hist.go ? { go: hist.go } : {}) });
 }
 
 // --- season --------------------------------------------------------------------------
-let cls = 'enforcer', div = null;
+let cls = 'enforcer', div = null, own = 1;
 function classes() {
   div ??= save.div; const C = CLASSES[cls];
-  page('New season', `<p>Choose a coaching style. It sets your starting deck and power-up; you build from there.${save.run && !save.run.over ? ' <b class="gold">This replaces the season you have going.</b>' : ''}</p><div class="list">${Object.entries(CLASSES).map(([k, c]) => `<button class="btn opt ${k === cls ? 'on' : ''}" data-act="cls:${k}">${icon(c.icon, '#fffaf0', '#1a1030', 4)}<span>${c.name}<small>${c.blurb}</small></span></button>`).join('')}</div>
-    ${save.div ? `<h3>Division</h3><div class="tabs">${Array.from({ length: Math.min(5, save.div + 1) }, (_, i) => `<button class="btn sm ${div === i ? 'on' : ''}" data-act="div:${i}">Division ${i + 1}</button>`).join('')}</div>` : ''}<div class="win row">${icon(GEAR[C.gear].icon, '#ffd25a', '#0b2338', 4)}<div><h3>${GEAR[C.gear].name}</h3><p>${GEAR[C.gear].text}</p></div></div><h3>Starting deck</h3><div class="lib">${[...new Set(C.deck)].map((e) => cardHTML(e, { extra: `<b class="cnt">×${C.deck.filter((x) => x === e).length}</b>` })).join('')}</div>`,
-  (a, v) => { if (a === 'cls') { cls = v; classes(); } else if (a === 'div') { div = +v; classes(); } else if (a === 'start') { save.run = run.newRun(cls, save.team, div, seed()); persist(); season(); } }, btn('start', `Start with ${esc(save.team.name)}`, 'go'));
+  page('New season', `<p>Choose a coach. They bring a starting deck and a power-up; you build from there.${save.run && !save.run.over ? ' <b class="gold">This replaces the season you have going.</b>' : ''}</p><div class="list">${Object.entries(CLASSES).map(([k, c]) => `<button class="btn opt ${k === cls ? 'on' : ''}" data-act="cls:${k}">${icon(c.icon, '#fffaf0', '#1a1030', 4)}<span>${c.name}<small>${c.blurb}</small></span></button>`).join('')}</div>
+    ${save.div ? `<h3>Division</h3><div class="tabs">${Array.from({ length: Math.min(5, save.div + 1) }, (_, i) => `<button class="btn sm ${div === i ? 'on' : ''}" data-act="div:${i}">Division ${i + 1}</button>`).join('')}</div>` : ''}<div class="win row">${icon(GEAR[C.gear].icon, '#ffd25a', '#0b2338', 4)}<div><h3>${GEAR[C.gear].name}</h3><p>${GEAR[C.gear].text}</p></div></div><h3>Playstyle</h3><div class="tabs">${[[0, `Mine: ${describe(save.team.play.d)}`], [1, `Coach’s: ${C.play}`]].map(([k, l]) => `<button class="btn sm ${own === k ? 'on' : ''}" data-act="own:${k}">${l}</button>`).join('')}</div><p>You can change it any time from the season map. Your first signature is <b class="gold">${SIGS[(own ? playOf(C.play) : save.team.play).s[0]]?.name ?? 'one you’ll win'}</b>.</p><h3>Starting deck</h3><div class="lib">${[...new Set(C.deck)].map((e) => cardHTML(e, { extra: `<b class="cnt">×${C.deck.filter((x) => x === e).length}</b>` })).join('')}</div>`,
+  (a, v) => { if (a === 'cls') { cls = v; classes(); } else if (a === 'div') { div = +v; classes(); } else if (a === 'own') { own = +v; classes(); } else if (a === 'start') { save.run = run.newRun(cls, own ? { ...save.team, play: playOf(C.play) } : save.team, div, seed()); persist(); season(); } }, btn('start', `Start with ${esc(save.team.name)}`, 'go'));
 }
 const purse = (R) => `<div class="win stat"><span>${Array.from({ length: Math.max(3, R.hearts) }, (_, i) => icon('heart', i < R.hearts ? '#ff6a7a' : '#2c5a70', '#ffd8dc', 2.4)).join('')}</span><span>${icon('coin', '#ffd25a', '#a8640c', 2.4)}${R.cash}</span>${btn('deck', `Deck (${R.deck.length})`, 'plain sm')}</div>`;
 const gearRow = (R) => `<div class="list">${R.gear.map((g) => `<div class="win row">${icon(GEAR[g].icon, '#ffd25a', '#0b2338', 3)}<div><b>${GEAR[g].name}</b><br>${GEAR[g].text}</div></div>`).join('')}</div>`;
@@ -162,15 +178,15 @@ function season() {
   const ex = run.exits(R), can = (r, k) => ex.some((e) => e[0] === r && e[1] === k); let lines = ''; const N = R.map.length, y = (r) => (N - 1 - r) * 84 + 42, x = (k) => 16.67 + k * 33.33;
   for (let r = 0; r < N - 1; r++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (run.linked(R, r, a, b)) lines += `<line x1="${x(a)}" y1="${y(r)}" x2="${x(b)}" y2="${y(r + 1)}" stroke="${r === R.row && a === R.col ? '#ffd25a' : '#6d5596'}" stroke-width="${r === R.row && a === R.col ? 4 : 2}" stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>`;
   page('Season', `${purse(R)}<p class="mid">${R.row < 0 ? 'Pick your first game. The Cup is at the top.' : 'Where next?'}</p><div class="map"><svg class="lines" viewBox="0 0 100 ${N * 84}" preserveAspectRatio="none">${lines}</svg>${R.map.map((row, r) => `<div class="mrow">${row.map((n, k) => (n ? `<button class="nd ${can(r, k) ? 'can' : ''} ${r < R.row || (r === R.row && k === R.col) ? (r === R.row ? 'done here' : '') : ''}" ${can(r, k) ? `data-act="go:${r},${k}"` : 'disabled'} aria-label="${run.NODES[n.kind].name}${n.club !== null && n.club !== undefined ? `, ${CLUBS[n.club].name}` : ''}">${n.kind === 'game' || n.kind === 'rival' ? crest(CLUBS[n.club], n.kind === 'rival' ? 3 : 2.6) : icon(run.NODES[n.kind].icon, n.kind === 'final' ? '#ffd25a' : '#fffaf0', '#1a1030', 3)}</button>` : '<span></span>')).join('')}</div>`).reverse().join('')}</div>
-    <div class="win stat" style="justify-content:center;font-size:18px">${['rest', 'shop', 'event', 'gear'].map((k) => `<span>${icon(run.NODES[k].icon, '#fffaf0', '#0b2338', 2)}${run.NODES[k].name}</span>`).join('')}<span>Bigger crest: rival, better prizes</span></div><h3>Power-ups</h3>${gearRow(R)}`,
-  (a, v) => { if (a === 'go') { const [r, k] = v.split(',').map(Number); if (run.enter(R, r, k)) season(); } else if (a === 'deck') deckView(R); });
+    <div class="win stat" style="justify-content:center;font-size:18px">${['rest', 'shop', 'event', 'gear'].map((k) => `<span>${icon(run.NODES[k].icon, '#fffaf0', '#0b2338', 2)}${run.NODES[k].name}</span>`).join('')}<span>Bigger crest: rival, better prizes</span></div>${btn('style', 'Playstyle', '', describe(R.team.play.d))}<h3>Signatures</h3><div class="list">${R.team.play.s.map(sigRow).join('') || 'None yet.'}</div><h3>Power-ups</h3>${gearRow(R)}`,
+  (a, v) => { if (a === 'style') return playstyle(R.team, season, true); if (a === 'go') { const [r, k] = v.split(',').map(Number); if (run.enter(R, r, k)) season(); } else if (a === 'deck') deckView(R); });
   ($('.nd.can') ?? $('.nd.here'))?.scrollIntoView({ block: 'center' });
 }
 const deckView = (R) => page('Season deck', `<div class="lib">${[...R.deck].sort((a, b) => cardOf(a).kind.localeCompare(cardOf(b).kind) || a.localeCompare(b)).map((e) => cardHTML(e)).join('')}</div>`, (a) => { if (a === 'back') season(); }, '', 'back');
 function preview(R) {
   const n = run.node(R), c = CLUBS[n.club], tough = n.kind === 'final' ? 'The Cup final. 9 shifts.' : n.kind === 'rival' ? 'A rival. Tougher, but you win a power-up.' : 'League game. 6 shifts.';
-  page(run.NODES[n.kind].name, `${purse(R)}<div class="port"><div class="row" style="align-items:end;gap:0;margin-top:14px">${[1, 0, 2, 3].map((i) => `<canvas data-sp="1,${i},2,stand,1.7" data-z="1"></canvas>`).join('')}</div></div><div class="win stack"><div class="row">${crest(c, 5)}<div><h2>${c.name}</h2><p class="soft">${c.blurb}</p></div></div><p>${tough} They like to play ${c.deck === 'The Trap' ? 'defence' : c.deck === 'Bruisers' ? 'rough' : c.deck === 'Snipers' ? 'for the big shot' : c.deck === 'Danglers' ? 'fast and fancy' : 'with total chaos'}.</p><div class="set">${c.sk.map((p) => `<b>${p.name}</b><span>${STATS.map((s, i) => `${s} ${p.st[i]}`).join(', ')}</span>`).join('')}</div></div>${R.hearts === 1 ? '<p class="gold mid">Last heart. Lose this and the season is over.</p>' : '<p class="mid">Losing costs a heart.</p>'}`,
-    (a) => { if (a === 'deck') deckView(R); else if (a === 'play') { R.live = { opts: run.matchOpts(R), log: [] }; season(); } }, btn('play', 'Face off', 'go'));
+  page(run.NODES[n.kind].name, `${purse(R)}<div class="port"><div class="row" style="align-items:end;gap:0;margin-top:14px">${[1, 0, 2, 3].map((i) => `<canvas data-sp="1,${i},2,stand,1.7" data-z="1"></canvas>`).join('')}</div></div><div class="win stack"><div class="row">${crest(c, 5)}<div><h2>${c.name}</h2><p class="soft">${c.blurb}</p></div></div><p>${tough} </p><p>Playstyle: <b class="gold">${describe(c.play.d)}</b></p>${c.play.s.map(sigRow).join('')}<div class="set">${c.sk.map((p) => `<b>${p.name}</b><span>${STATS.map((s, i) => `${s} ${p.st[i]}`).join(', ')}</span>`).join('')}</div></div>${R.hearts === 1 ? '<p class="gold mid">Last heart. Lose this and the season is over.</p>' : '<p class="mid">Losing costs a heart.</p>'}${btn('style', 'My playstyle', '', describe(R.team.play.d))}`,
+    (a) => { if (a === 'deck') deckView(R); else if (a === 'style') playstyle(R.team, season, true); else if (a === 'play') { R.live = { opts: run.matchOpts(R), log: [] }; season(); } }, btn('play', 'Face off', 'go'));
   paint(app, [R.team, cleanTeam(c, true)]);
 }
 function game(L) {
@@ -187,8 +203,8 @@ function ending(R) {
 function stop(R) {
   const O = R.offer, done = () => { run.leave(R); sfx.coin(); season(); }, gearBtn = (g, act, cost) => `<button class="btn opt" data-act="${act}:${g}" ${cost && R.cash < cost ? 'disabled' : ''}>${icon(GEAR[g].icon, '#ffd25a', '#0b2338', 4)}<span>${GEAR[g].name}${cost ? `, ${cost} cash` : ''}<small>${GEAR[g].text}</small></span></button>`;
   const need = (a) => { if (a === 'deck') deckView(R); };
-  if (R.at === 'reward') return page('You won', `${purse(R)}<p class="mid">${O.cash} cash earned.</p>${O.gear ? `<h3>Take a power-up</h3><div class="pick">${O.gear.map((g) => gearBtn(g, 'gear')).join('')}</div>` : ''}${O.cards ? `<h3>Add a card to your deck</h3><div class="lib">${O.cards.map((e) => cardHTML(e, { extra: `<span class="rar">${cardOf(e).rare ? RARITY[cardOf(e).rare] : ''}</span>` })).join('')}</div>${btn('skip', 'Skip the card for 10 cash', 'plain sm')}` : ''}`,
-    (a, v) => { if (a === 'gear') { R.gear.push(v); O.gear = null; sfx.coin(); } else if (a === 'card') { R.deck.push(v); O.cards = null; sfx.play(); } else if (a === 'skip') { R.cash += 10; O.cards = null; } else return need(a); persist(); if (!O.gear && !O.cards) done(); else stop(R); });
+  if (R.at === 'reward') return page('You won', `${purse(R)}<p class="mid">${O.cash} cash earned.</p>${O.sigs ? `<h3>Learn a signature</h3><div class="pick">${O.sigs.map((k) => `<button class="btn opt" data-act="sig:${k}">${icon(SIGS[k].icon, '#ffd25a', '#0b2338', 4)}<span>${SIGS[k].name}<small>${SIGS[k].text}</small></span></button>`).join('')}</div>` : ''}${O.gear ? `<h3>Take a power-up</h3><div class="pick">${O.gear.map((g) => gearBtn(g, 'gear')).join('')}</div>` : ''}${O.cards ? `<h3>Add a card to your deck</h3><div class="lib">${O.cards.map((e) => cardHTML(e, { extra: `<span class="rar">${cardOf(e).rare ? RARITY[cardOf(e).rare] : ''}</span>` })).join('')}</div>${btn('skip', 'Skip the card for 10 cash', 'plain sm')}` : ''}`,
+    (a, v) => { if (a === 'sig') { R.team.play.s.push(v); O.sigs = null; sfx.coin(); } else if (a === 'gear') { R.gear.push(v); O.gear = null; sfx.coin(); } else if (a === 'card') { R.deck.push(v); O.cards = null; sfx.play(); } else if (a === 'skip') { R.cash += 10; O.cards = null; } else return need(a); persist(); if (!O.gear && !O.cards && !O.sigs) done(); else stop(R); });
   if (R.at === 'gear') return page('Power-up', `${purse(R)}<p class="mid">A box in the locker room with your name on it. Take one.</p><div class="pick">${O.gear.map((g) => gearBtn(g, 'gear')).join('')}</div>`, (a, v) => { if (a === 'gear') { R.gear.push(v); done(); } else need(a); });
   if (R.at === 'shop') return page('Pro shop', `${purse(R)}<h3>Cards</h3><div class="lib">${O.cards.map((e, i) => (O.sold.includes(i) ? '' : cardHTML(e, { i, cls: R.cash < run.price(e) ? 'no' : '', extra: `<b class="cnt">${run.price(e)}</b>` }))).join('')}</div><h3>Power-ups</h3><div class="pick">${O.gear.map((g) => gearBtn(g, 'buy', run.GEAR_PRICE)).join('') || 'Sold out.'}</div><h3>Services</h3><div class="row">${btn('up', 'Upgrade a card', '', `${O.up} cash`, R.cash < O.up || !run.upgradable(R).length)}${btn('cut', 'Remove a card', '', `${O.cut} cash`, R.cash < O.cut || R.deck.length <= 6)}</div>`,
     (a, v) => { if (a === 'card') { const e = O.cards[v]; if (R.cash < run.price(e)) { sfx.no(); return; } R.cash -= run.price(e); R.deck.push(e); O.sold.push(+v); sfx.coin(); } else if (a === 'buy') { R.cash -= run.GEAR_PRICE; R.gear.push(v); O.gear = O.gear.filter((g) => g !== v); sfx.coin(); } else if (a === 'up' || a === 'cut') return cardPicker(R, a === 'up' ? 'upgrade' : 'cut', () => { R.cash -= O[a]; O[a] += 20; stop(R); }, () => stop(R)); else if (a === 'done') return done(); else return need(a); persist(); stop(R); }, btn('done', 'Leave the shop', 'go'));

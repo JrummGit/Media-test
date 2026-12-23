@@ -15,7 +15,7 @@ let srv; const serve = () => new Promise((ok) => { srv = spawn(process.execPath,
   await a.click('[data-act="begin"]:not([disabled])'); let reloaded = false, bounced = false; const t0 = Date.now(), done = (p) => p.locator('.res').count();
   while (!(await done(a) && await done(c) && await done(w))) {
     if (Date.now() - t0 > (+process.argv[2] || 100) * 1000) { for (const p of [a, c, w]) console.log((await p.textContent('#app')).replace(/\s+/g, ' ').slice(0, 260)); assert.fail('game did not finish in time'); } assert.deepEqual(errs, []);
-    for (const p of [a, c]) await p.evaluate(() => { const q = (s) => document.querySelector(s); q('.reveal')?.click(); const k = q('.aim [data-act^=aim]:not([disabled])'); if (k) return k.click(); if (q('.hand')) { const n = q('.hand .card:not(.no):not(.on)'); if (n) n.click(); else q('[data-act=go]').click(); } q('[data-act^=style]')?.click(); });
+    for (const p of [a, c]) await p.evaluate(() => { const q = (s) => document.querySelector(s); q('.reveal')?.click(); const k = q('.aim [data-act^=aim]:not([disabled])'); if (k) return k.click(); if (q('.hand')) { const n = q('.hand .card:not(.no):not(.on)'); if (n) n.click(); else q('[data-act=go]').click(); } });
     await w.evaluate(() => document.querySelector('.reveal')?.click());
     if (!bounced && /Period 1, 2/.test(await a.textContent('.score'))) { bounced = true; srv.kill(); await new Promise((r) => srv.once('exit', r)); await new Promise((r) => setTimeout(r, 2500)); await serve(); }
     if (!reloaded && /Period 2/.test(await c.textContent('.score'))) { reloaded = true; await c.reload(); await act(c, 'friend'); await c.fill('#code', code); await act(c, 'join'); await c.waitForSelector('.score'); }

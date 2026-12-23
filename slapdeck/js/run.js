@@ -1,5 +1,6 @@
 // The season run: map, rewards, shop, events. No DOM, so it can be tested and balanced.
 import { CARDS, CLASSES, GEAR, cardOf } from './cards.js';
+import { SIGS } from './style.js';
 import { CLUBS, cleanTeam, clubDeck, STATS } from './teams.js';
 
 export const ROWS = 9; // plus the Cup final
@@ -10,8 +11,10 @@ export const NODES = {
 const rand = (R) => { const a = (R.seed = (R.seed + 0x6d2b79f5) | 0); let b = Math.imul(a ^ (a >>> 15), a | 1); b ^= b + Math.imul(b ^ (b >>> 7), b | 61); return ((b ^ (b >>> 14)) >>> 0) / 4294967296; };
 const choose = (R, a) => a[Math.floor(rand(R) * a.length)];
 
+// Your playstyle comes with you, but only its first signature. The rest are won.
 export function newRun(cls, team, div = 0, seed = 1) {
-  const c = CLASSES[cls], R = { v: 1, seed: seed | 0, cls, div, team: cleanTeam(team), deck: [...c.deck], gear: [c.gear], hearts: 3, cash: 60, row: -1, col: 1, map: [], at: null, offer: null, wins: 0, losses: 0, live: null, over: null };
+  const c = CLASSES[cls], R = { v: 2, seed: seed | 0, cls, div, team: cleanTeam(team), deck: [...c.deck], gear: [c.gear], hearts: 3, cash: 60, row: -1, col: 1, map: [], at: null, offer: null, wins: 0, losses: 0, live: null, over: null };
+  R.team.play.s = R.team.play.s.slice(0, 1);
   const league = CLUBS.map((k, i) => i).filter((i) => !CLUBS[i].boss); // everyone meets a shuffled league
   for (let i = league.length - 1; i > 0; i--) { const j = Math.floor(rand(R) * (i + 1)); [league[i], league[j]] = [league[j], league[i]]; }
   let n = 0;
@@ -51,8 +54,10 @@ export function finishGame(R, won) {
   if (!won) { R.losses++; R.hearts--; if (R.hearts <= 0) R.over = 'lost'; else if (n.kind !== 'final') R.at = null; return; }
   R.wins++; if (n.kind === 'final') { R.over = 'won'; return; }
   const cash = 25 + R.row * 2 + (n.kind === 'rival' ? 20 : 0) + (R.gear.includes('tickets') ? 20 : 0); R.cash += cash;
-  R.at = 'reward'; R.offer = { cash, cards: cardsFor(R, 3, n.kind === 'rival' ? 0.2 : 0), gear: n.kind === 'rival' ? gears(R, 2) : null };
+  R.at = 'reward'; R.offer = { cash, cards: cardsFor(R, 3, n.kind === 'rival' ? 0.2 : 0), gear: n.kind === 'rival' ? gears(R, 2) : null, sigs: SIG_WINS.includes(R.wins) ? sigsFor(R, 3) : null };
 }
+export const SIG_WINS = [1, 3, 5]; // wins that earn another signature
+function sigsFor(R, n) { const pool = Object.keys(SIGS).filter((k) => !R.team.play.s.includes(k)), out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand(R) * pool.length), 1)[0]); return out; }
 export const leave = (R) => { R.at = null; R.offer = null; };
 
 const PRICE = [35, 55, 85];

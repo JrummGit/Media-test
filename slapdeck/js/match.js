@@ -1,12 +1,13 @@
 // One match on screen. `seats[t]` says who coaches side t:
 //   { type: 'me' } picks on this device, { type: 'cpu', skill }, or
 //   { type: 'net', get(i) } whose i-th decision arrives from another device.
-import { createMatch, step, waiting, advance, legal, HYPE_MAX } from './sim.js';
-import { coachPick, coachPlan, coachFight } from './ai.js';
-import { cardOf, PLANS, STYLES } from './cards.js';
+import { createMatch, step, waiting, advance, legal, styleOf, HYPE_MAX } from './sim.js';
+import { coachPick } from './ai.js';
+import { cardOf } from './cards.js';
+import { STYLE, STEPS, SIGS, levelOf, describe } from './style.js';
 import { View } from './render.js';
 import { icon, crest } from './sprites.js';
-import { $, esc, cardHTML, btn, paint, screen } from './ui.js';
+import { $, esc, cardHTML, btn, dials, sigRow, paint, screen } from './ui.js';
 import { sfx, matchSound } from './audio.js';
 import { save, persist } from './store.js';
 
@@ -17,7 +18,7 @@ export function playMatch({ opts, seats, log = [], onLog, onEnd, onQuit, endButt
   stopMatch();
   const S = createMatch(opts), mine = [0, 1].filter((t) => seats[t].type === 'me'), hot = mine.length === 2, me = mine.length === 1 ? mine[0] : 0;
   const saved = log; log = []; // decisions so far, [home, away] each
-  let inp = [null, null], turn = null, sel = { p: 0, c: [] }, aim = null, ui = '', acc = 0, last = 0, dead = false, tick = '', goalT = 0, ended = false, hint = null, late = 0;
+  let inp = [null, null], turn = null, sel = { d: [], c: [] }, aim = null, ui = '', acc = 0, last = 0, dead = false, tick = '', goalT = 0, ended = false, asked = -1, late = 0;
   const T = (t) => S.teams[t], nm = (id) => { const s = S.sk[id]; return s ? (s.g ? T(s.team).g.name : T(s.team).sk[s.slot].name) : ''; };
 
   // catch up on a game already under way (reload, or joining to watch)
@@ -40,20 +41,28 @@ export function playMatch({ opts, seats, log = [], onLog, onEnd, onQuit, endButt
   const lay = (h) => { $('#lay').innerHTML = h; paint($('#lay'), S.teams); };
 
   // --- choosing -----------------------------------------------------------
-  function openTurn(t) { turn = t; sel = { p: S.T[t].plan ?? 0, c: [] }; aim = null; ui = ''; if (waiting(S) === 'pick') drawPick(); else drawFight(); }
+  function openTurn(t) { turn = t; sel = { d: [...S.T[t].d], c: [] }; aim = null; ui = ''; drawPick(); }
   function ask() { // called while a decision is owed
     const i = log.length;
-    if (hint?.i !== i) { hint = { i, p: [0, 1].map((t) => (seats[t].type === 'cpu' && waiting(S) === 'pick' ? coachPlan(S, t, seats[t].skill, Math.random) : null)), honest: Math.random() < 0.75, off: 1 + Math.floor(Math.random() * 2) }; late = performance.now(); }
-    for (const t of [0, 1]) if (!inp[t]) { const s = seats[t]; if (s.type === 'cpu') inp[t] = waiting(S) === 'pick' ? coachPick(S, t, s.skill, Math.random, hint.p[t]) : coachFight(Math.random); else if (s.type === 'net') inp[t] = s.get(i) ?? null; else if (s.early) { inp[t] = s.early; s.early = null; } }
-    if (inp[0] && inp[1]) { const both = inp; inp = [null, null]; turn = null; log.push(both); onLog?.(log); const w = waiting(S); advance(S, both); lay(''); ui = ''; if (w === 'pick') reveal(); return; }
+    if (asked !== i) { asked = i; late = performance.now(); }
+    for (const t of [0, 1]) if (!inp[t]) { const s = seats[t]; if (s.type === 'cpu') inp[t] = coachPick(S, t, s.skill, Math.random); else if (s.type === 'net') inp[t] = s.get(i) ?? null; else if (s.early) { inp[t] = s.early; s.early = null; } }
+    if (inp[0] && inp[1]) { const both = inp; inp = [null, null]; turn = null; log.push(both); onLog?.(log); advance(S, both); lay(''); ui = ''; reveal(); return; }
     const t = mine.find((k) => !inp[k]);
     if (t !== undefined && turn !== t) { if (hot && turn !== 'pass' + t) { turn = 'pass' + t; ui = ''; lay(`<div class="over"><div class="win stack mid">${`<div class="row" style="justify-content:center">${crest(T(t), 6)}</div>`}<h2>Pass the phone to ${esc(T(t).name)}</h2><p>No peeking, other coach.</p>${btn('ready:' + t, 'I’m ready', 'go')}</div></div>`); dock('pass' + i + t, '<p class="scout">Choices stay hidden until both coaches lock in.</p>'); } else if (!hot) openTurn(t); }
     else if (t === undefined) dock('wait' + i + (performance.now() - late > 20000), `<p class="scout">${mine.length ? 'Locked in. Waiting for the other coach…' : 'Waiting for both coaches…'}${performance.now() - late > 20000 ? '<br>If they’ve gone, you can leave from the pause menu.' : ''}</p>`);
   }
-  function scout(t) {
-    const o = 1 - t;
-    if (seats[o].type === 'cpu') { const p = hint.p[o], shown = hint.honest ? p : (p + hint.off) % 3; return `Scouts expect <b class="gold">${PLANS[shown].name}</b> (right 3 times in 4)`; }
-    const past = log.filter((l) => l[o]?.c).slice(-4).map((l) => PLANS[l[o].p]?.name).filter(Boolean); return past.length ? `Their last plans: ${past.join(', ')}` : 'First shift. What will they open with?';
+  const foe = (t) => { const o = S.T[1 - t]; return `${esc(T(1 - t).name)}: <b class="gold">${describe(o.d)}</b>`; };
+  // progress towards the next style level, counting cards picked but not yet played
+  function levels(t, picked = []) {
+    return `<div class="levels">${Object.entries(STYLE).map(([k, y]) => { const n = S.T[t].sty[k], add = picked.filter((e) => styleOf(e) === k).length, L = levelOf(n + add), next = STEPS[L]; return `<span class="lv k-${k} ${n + add ? '' : 'nil'} ${L > levelOf(n) ? 'up' : ''}" aria-label="${y.name} level ${L}, ${n + add} cards played">${icon(y.icon, '#fffaf0', '#1a1030', 1.8)}<b>${L ? 'Lv' + L : ''}</b><small>${next ? `${n + add}/${next}` : 'max'}</small></span>`; }).join('')}</div>`;
+  }
+  function styleSheet() {
+    const t = turn, P = S.T[t], o = S.T[1 - t], names = (x) => x.sig.map((k) => SIGS[k].name).join(', ') || 'none';
+    const y = $('#sheet .over')?.scrollTop ?? 0;
+    const h = $('#sheet') ?? $('.match').appendChild(Object.assign(document.createElement('div'), { id: 'sheet' }));
+    h.innerHTML = `<div class="over top"><div class="win stack"><h2>Playstyle</h2><p>Change how your team skates from this shift on.</p>${dials(sel.d)}${btn('styled', 'Done', 'go')}
+      <h3>Style levels</h3><p>Every card you play counts towards its style, at ${STEPS.join(', ')} cards. For each level:</p><div class="set lvset">${Object.entries(STYLE).map(([k, q]) => `<b>${q.name} ${levelOf(P.sty[k]) || ''}</b><span>${q.text}</span>`).join('')}</div>
+      <h3>Your signatures</h3>${P.sig.map(sigRow).join('') || '<p>None yet.</p>'}<h3>${esc(T(1 - t).name)}</h3><p>${describe(o.d)}. Signatures: ${names(o)}.</p></div></div>`; $('#sheet .over').scrollTop = y;
   }
   function drawPick() {
     const t = turn, H = S.T[t].hand, { energy } = legal(S, t, sel.c), order = sel.c.map((c) => c[0]), max = Math.max(3, S.T[t].energy);
@@ -62,16 +71,12 @@ export function playMatch({ opts, seats, log = [], onLog, onEnd, onQuit, endButt
     const go = `<div class="gobox"><div class="orbs" aria-label="${energy} energy left">${orbs}</div>${btn('go', S.pucks[0].by < 0 && S.pucks[0].x === 320 ? 'Drop the puck' : 'Next shift', 'go')}</div>`;
     const down = S.sk.filter((s) => s.team === t && s.box > 0).map((s) => `${esc(nm(s.id))} is in the box.`).join(' ');
     dock('pick' + Math.random(), aim !== null ? `<div class="aim"><p class="scout"><b class="gold">${esc(cardOf(H[aim]).name)}</b>: who gets it?</p><div class="row">${T(t).sk.map((p, k) => { const s = S.sk[t * 4 + k]; return `<button data-act="aim:${k}" ${s.box ? 'disabled' : ''}><canvas data-sp="${t},${k},2"></canvas>${esc(p.name)}<small>${s.box ? 'In the box' : `Spd ${p.st[0]} Sht ${p.st[1]}<br>Pow ${p.st[2]} Hnd ${p.st[3]}`}</small></button>`; }).join('')}</div>${btn('unaim', 'Back', 'plain sm')}</div>`
-      : `<p class="scout">${down ? down + ' ' : ''}${S.T[t].boost ? '<b class="gold">Full Hype: 1 extra Energy!</b> ' : ''}${scout(t)}</p>
-      <div class="plans">${PLANS.map((p, k) => `<button class="plan ${sel.p === k ? 'on' : ''}" data-act="plan:${k}" aria-pressed="${sel.p === k}">${icon(p.icon, '#fffaf0', '#1a1030', 2)}<span>${p.name}<small>beats ${PLANS[p.beats].name}</small></span></button>`).join('')}</div>
+      : `<p class="scout">${down ? down + ' ' : ''}${S.T[t].boost ? '<b class="gold">Full Hype: 1 extra Energy!</b> ' : ''}${foe(t)}</p>
+      <div class="stylebar">${levels(t, order.map((i) => H[i]))}${btn('style', 'Playstyle', 'sm')}</div>
       <div class="hand ${H.length > 5 ? 'many' : ''}">${cards}${go}</div>`);
   }
-  function drawFight() {
-    const t = turn, F = S.fight.F, a = F.find((f) => S.sk[f.id].team === t), b = F.find((f) => S.sk[f.id].team !== t);
-    dock('fight' + log.length + t, `<p class="scout"><b class="gold">${esc(nm(a.id))}</b> (${Math.round(a.hp)} health) squares up with <b class="gold">${esc(nm(b.id))}</b> (${Math.round(b.hp)}).<br>Loser sits for 12 seconds.</p><div class="plans">${STYLES.map((s, k) => `<button class="plan" style="min-height:64px" data-act="style:${k}">${icon(s.icon, '#fffaf0', '#1a1030', 2)}<span>${s.name}<small>${s.text}</small></span></button>`).join('')}</div>`);
-  }
   function reveal() {
-    const col = (t) => { const o = S.T[1 - t], p = S.T[t]; return `<div><div class="win pl ${p.edge ? 'beat' : ''}">${icon(PLANS[p.plan].icon, '#fffaf0', '#1a1030', 5)}${PLANS[p.plan].name}<small>${p.edge ? 'Out-coached them!' : o.edge ? 'Got read' : 'Even'}</small></div>${p.played.map((q, i) => { const c = cardOf(q.e); return `<div class="rc k-${c.kind}" style="animation-delay:${0.35 + i * 0.45}s">${icon(c.icon, '#fffaf0', '#1a1030', 2)}<span>${esc(c.name)}${c.aim ? `<br><small>${esc(T(t).sk[q.sk].name)}</small>` : ''}</span></div>`; }).join('') || '<div class="rc" style="--c:#5a4684">No cards</div>'}</div>`; };
+    const col = (t) => { const p = S.T[t]; return `<div><div class="win pl">${crest(T(t), 5)}<small>${describe(p.d)}</small></div>${p.up.map((k) => `<div class="rc lvup" style="animation-delay:.1s">${icon(STYLE[k].icon, '#1a1030', '#ffd25a', 2)}<span>${STYLE[k].name} level ${levelOf(p.sty[k])}!<br><small>${STYLE[k].text}</small></span></div>`).join('')}${p.played.map((q, i) => { const c = cardOf(q.e); return `<div class="rc k-${c.kind}" style="animation-delay:${0.35 + i * 0.45}s">${icon(c.icon, '#fffaf0', '#1a1030', 2)}<span>${esc(c.name)}${c.aim ? `<br><small>${esc(T(t).sk[q.sk].name)}</small>` : ''}</span></div>`; }).join('') || '<div class="rc" style="--c:#5a4684">No cards</div>'}</div>`; };
     lay(`<div class="reveal" data-act="skip">${col(me)}${col(1 - me)}</div>`);
   }
 
@@ -85,7 +90,7 @@ export function playMatch({ opts, seats, log = [], onLog, onEnd, onQuit, endButt
     if (save.speed < 4 || ['goal', 'over', 'card', 'bighit', 'jab', 'hay'].includes(e.k)) matchSound(e, S, hot || !mine.length ? null : me);
     view.fightEvent(S, e);
     const near = () => { const s = S.sk.filter((k) => !k.box).sort((a, b) => Math.abs(a.x - e.x) + Math.abs(a.y - e.y) - Math.abs(b.x - e.x) - Math.abs(b.y - e.y))[0]; return nm(s?.id); };
-    if (e.k === 'shot') call(`${nm(S.pucks[0].last)} shoots…`); else if (e.k === 'cannon') call(`${nm(S.pucks[0].last)} winds up the cannon!`); else if (e.k === 'save') call(`${near()} makes the save.`); else if (e.k === 'bighit') call(`${near()} gets absolutely flattened.`); else if (e.k === 'steal') call(`${near()} breaks it up.`); else if (e.k === 'post') call('Off the iron!'); else if (e.k === 'fight') call('Something’s brewing…');
+    if (e.k === 'shot') call(`${nm(S.pucks[0].last)} shoots…`); else if (e.k === 'cannon') call(`${nm(S.pucks[0].last)} winds up the cannon!`); else if (e.k === 'save') call(`${near()} makes the save.`); else if (e.k === 'bighit') call(`${near()} gets absolutely flattened.`); else if (e.k === 'steal') call(`${near()} breaks it up.`); else if (e.k === 'post') call('Off the iron!'); else if (e.k === 'fight') call('The gloves are off!');
     else if (e.k === 'card') call(`${T(e.d[0]).abbr} trigger ${cardOf(e.d[1]).name}!`); else if (e.k === 'ot') call('Overtime. Next goal wins.'); else if (e.k === 'drop') call(''); else if (e.k === 'goal') { call(`${e.d[1]} scores for the ${T(e.d[0]).name}!`); lay(`<div class="goalb">GOAL!<small>${esc(e.d[1])}, ${esc(T(e.d[0]).abbr)}</small></div>`); goalT = 1; navigator.vibrate?.(60); }
   }
   function finish() {
@@ -100,8 +105,8 @@ export function playMatch({ opts, seats, log = [], onLog, onEnd, onQuit, endButt
       const i = +v, at = sel.c.findIndex((c) => c[0] === i), H = S.T[turn].hand;
       if (at >= 0) { sel.c.splice(at, 1); sel.c = legal(S, turn, sel.c).plays; sfx.undo(); } else if (cardOf(H[i]).cost > legal(S, turn, sel.c).energy) { sfx.no(); return; } else if (cardOf(H[i]).aim) { aim = i; sfx.tap(); } else { sel.c.push([i, 0]); sfx.play(); }
       drawPick();
-    } else if (a === 'aim') { sel.c.push([aim, +v]); aim = null; sfx.play(); drawPick(); } else if (a === 'unaim') { aim = null; drawPick(); } else if (a === 'plan') { sel.p = +v; sfx.tap(); drawPick(); }
-    else if (a === 'go') { inp[turn] = { p: sel.p, c: sel.c }; seats[turn].put?.(log.length, inp[turn]); sfx.play(); turn = null; } else if (a === 'style') { inp[turn] = { f: +v }; seats[turn].put?.(log.length, inp[turn]); sfx.play(); turn = null; }
+    } else if (a === 'aim') { sel.c.push([aim, +v]); aim = null; sfx.play(); drawPick(); } else if (a === 'unaim') { aim = null; drawPick(); } else if (a === 'style') { sfx.tap(); styleSheet(); } else if (a === 'dial') { const [i, n] = v.split(',').map(Number); sel.d[i] = n; sfx.tap(); styleSheet(); } else if (a === 'styled') { $('#sheet')?.remove(); sfx.tap(); }
+    else if (a === 'go') { inp[turn] = { c: sel.c, d: sel.d }; seats[turn].put?.(log.length, inp[turn]); sfx.play(); turn = null; }
     else if (a === 'ready') { lay(''); openTurn(+v); } else if (a === 'skip') { if (S.phase === 'reveal') S.pt = 1; } else if (a === 'speed') { save.speed = +v; persist(); ui = ''; watch(); }
     else if (a === 'menu') { paused = true; const h = document.createElement('div'); h.id = 'pause'; h.innerHTML = `<div class="over" style="z-index:9"><div class="win stack mid"><h2>Paused</h2>${btn('resume', 'Keep playing', 'go')}${btn('mute', save.mute ? 'Turn sound on' : 'Turn sound off', 'plain')}${btn('quit', 'Leave game', 'plain', quitText)}</div></div>`; $('.match').append(h); }
     else if (a === 'resume') { paused = false; $('#pause')?.remove(); } else if (a === 'mute') { save.mute = !save.mute; import('./audio.js').then((m) => m.setMute(save.mute)); persist(); paused = false; $('#pause')?.remove(); }
@@ -131,7 +136,7 @@ export function playMatch({ opts, seats, log = [], onLog, onEnd, onQuit, endButt
 export function demo(canvas, opts) {
   let dead = false, last = 0, acc = 0, S = createMatch(opts); const v = new View(canvas); v.size(); const ro = new ResizeObserver(() => v.size()); ro.observe(canvas.parentElement);
   const f = (now) => { if (dead) return; requestAnimationFrame(f); acc += Math.min(80, now - (last || now)) * 0.06; last = now;
-    while (acc >= 1) { acc--; const w = waiting(S); if (w) { advance(S, [0, 1].map((t) => (w === 'pick' ? coachPick(S, t, 0.6, Math.random) : coachFight(Math.random)))); if (S.phase === 'reveal') S.pt = 1; } if (S.phase === 'over') { S = createMatch({ ...opts, seed: (Math.random() * 1e9) | 0 }); v.reset(); } step(S); v.events(S); }
+    while (acc >= 1) { acc--; if (waiting(S)) { advance(S, [0, 1].map((t) => coachPick(S, t, 0.6, Math.random))); S.pt = 1; } if (S.phase === 'over') { S = createMatch({ ...opts, seed: (Math.random() * 1e9) | 0 }); v.reset(); } step(S); v.events(S); }
     if (S.phase === 'fight') v.fight(S, 1); else v.draw(S, 1); };
   requestAnimationFrame(f); return () => { dead = true; ro.disconnect(); };
 }

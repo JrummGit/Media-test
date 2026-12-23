@@ -1,6 +1,6 @@
 # Slapdeck
 
-A card-driven arcade hockey game for phones and computers. You coach: each shift you draw cards, spend Energy, pick a game plan, then watch 14 seconds of pixel-art hockey play out. It is separate from the shop in the rest of this repository and shares no code with it.
+A card-driven arcade hockey game for phones and computers. You coach: each shift you draw cards, spend Energy, then watch 14 seconds of pixel-art hockey play out. It is separate from the shop in the rest of this repository and shares no code with it.
 
 ## Play
 
@@ -8,9 +8,10 @@ A card-driven arcade hockey game for phones and computers. You coach: each shift
 cd slapdeck && npm install && npm start   # http://localhost:8080
 ```
 
-- **Season:** a roguelite run. Choose a coaching style, climb a branching map, win cards and power-ups, train your skaters, beat the Cup final. Each Cup opens a tougher division.
+- **Season:** a roguelite run. Choose a coach, climb a branching map, win cards, signatures and power-ups, train your skaters, beat the Cup final. Each Cup opens a tougher division.
 - **Quick game:** any club, four difficulties, using your own 12-card deck.
 - **Play a friend:** room codes for two devices (others can join to watch), or pass one phone back and forth.
+- **My playstyle:** five dials for how your team skates, a job for each skater, and two signatures (rules of your own). Dials can be changed between shifts. Cards you play level up their style for the rest of the match.
 - **My team / My decks:** names, looks, jerseys, stats and traits; three deck slots; teams travel as share codes.
 
 Teams, decks and seasons are saved in the browser, on that device only.
@@ -33,14 +34,17 @@ The game also runs as a Claude artifact. Rooms there use the page's own live con
 |---|---|
 | `js/sim.js` | The hockey. No graphics; same seed and picks always give the same match |
 | `js/ai.js` | Skater decisions, and how computer coaches choose cards |
-| `js/cards.js` | Every card, power-up, game plan and starting deck |
+| `js/cards.js` | Every card, power-up and starting deck |
+| `js/style.js` | Playstyle dials, jobs, signatures, style levels |
 | `js/teams.js` | Clubs, traits and appearance options, and cleaning of teams from other people |
 | `js/run.js` | Season map, rewards, shop, events |
 | `js/sprites.js`, `js/render.js` | Pixel sprites drawn from small 3D figures, and the rink |
 | `js/match.js`, `js/main.js` | The match screen and the menus |
 | `js/net.js`, `server.js` | Rooms |
 
-Online, both devices run the whole match themselves and only exchange picks. That works only if they compute identical results, so `sim.js`, `ai.js` and `cards.js` must use `dmath.js` for trigonometry and never touch `Math.random`, clocks or anything on screen. A test enforces this. Computer coaches do use `Math.random`, because their picks are recorded like a person's.
+Online, both devices run the whole match themselves and only exchange picks. That works only if they compute identical results, so `sim.js`, `ai.js`, `cards.js` and `style.js` must use `dmath.js` for trigonometry and never touch `Math.random`, clocks or anything on screen. A test enforces this. Computer coaches do use `Math.random`, because their picks are recorded like a person's.
+
+Raise `VER` in `js/main.js` with any change to how matches play, so two devices on different versions refuse to start instead of drifting apart.
 
 ## Adding a card
 
@@ -52,6 +56,8 @@ node tools/cardpower.js 100 yourcard   # goals per game it adds
 npm run balance                        # decks and clubs against each other
 node tools/season.js                   # how often a decent coach wins the Cup
 ```
+
+`node tools/balance.js 200 dial` (or `role`, `sig`, `play`, `fit`) checks playstyle options against a neutral team. Aim for 40–60% wins, so that no option is the right answer.
 
 Rough targets for a card played every shift: about +1 goal per game at 1 Energy, +2 at 2.
 `node test/online.e2e.mjs` plays a full online game in three browsers, through a server restart and a reload (needs Playwright).
