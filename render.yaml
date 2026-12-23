@@ -1,0 +1,10 @@
+# Hosts the Slapdeck game (slapdeck/) on Render's free plan. The shop is not deployed by this.
+services:
+  - type: web
+    name: slapdeck
+    runtime: node
+    plan: free
+    rootDir: slapdeck
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /

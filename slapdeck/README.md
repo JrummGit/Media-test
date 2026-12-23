@@ -17,7 +17,15 @@ Teams, decks and seasons are saved in the browser, on that device only.
 
 ## Playing friends online
 
-`server.js` must run somewhere your friends can reach: any host that runs Node and allows WebSockets (it reads `PORT`). It only relays picks. Vercel's serverless functions, where the shop runs, are not a fit. The game also runs as a Claude artifact, where rooms use the page's own live connection instead.
+Anyone with the address can play: no accounts. Make a room, tap **Send invite link**, and the link drops your friend straight into it.
+
+`server.js` has to be hosted for that. [`render.yaml`](../render.yaml) sets it up on Render's free plan:
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/JrummGit/Media-test/tree/claude/charming-feynman-ic013s)
+
+The free plan sleeps after 15 quiet minutes, so the first visit after a break takes about a minute to load. Any other host that runs Node and allows WebSockets works too (`server.js` reads `PORT`). The server only relays picks and stores nothing; games carry on if it restarts.
+
+The game also runs as a Claude artifact. Rooms there use the page's own live connection, and friends need to be signed in to Claude.
 
 ## How it fits together
 
@@ -46,4 +54,4 @@ node tools/season.js                   # how often a decent coach wins the Cup
 ```
 
 Rough targets for a card played every shift: about +1 goal per game at 1 Energy, +2 at 2.
-`node test/online.e2e.mjs` plays a full online game in three browsers (needs Playwright and a running server).
+`node test/online.e2e.mjs` plays a full online game in three browsers, through a server restart and a reload (needs Playwright).

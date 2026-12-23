@@ -21,8 +21,10 @@ export async function openRoom(code, onChange) {
   const connect = () => new Promise((ok, no) => {
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${encodeURIComponent(code)}`);
     ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.me) { me = d.me; tries = 0; peers.clear(); for (const [i, p] of d.peers) peers.set(i, p); if (Object.keys(mine).length) send(mine); ok(); } else if (d.p) peers.set(d.id, d.p); else peers.delete(d.id); onChange(list()); };
-    ws.onclose = () => { no(new Error('Couldn’t reach the game server.')); if (dead) return; if (me && tries++ < 8) setTimeout(() => !dead && connect().catch(() => {}), 500 * tries); else if (me) onChange(null); };
+    ws.onclose = () => { no(new Error('Couldn’t reach the game server.')); if (dead) return; if (me && tries++ < 30) setTimeout(() => !dead && connect().catch(() => {}), Math.min(4000, 500 * tries)); // a sleeping free host takes about a minute to wake
+      else if (me) onChange(null); };
   });
   await connect();
-  return { set(patch) { mine = { ...mine, ...patch }; send(mine); onChange(list()); }, leave() { dead = true; ws.close(); } };
+  const beat = setInterval(() => send(mine), 240000); // free hosts sleep when they hear nothing for 15 minutes
+  return { set(patch) { mine = { ...mine, ...patch }; send(mine); onChange(list()); }, leave() { dead = true; clearInterval(beat); ws.close(); } };
 }

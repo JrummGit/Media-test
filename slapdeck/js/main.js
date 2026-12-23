@@ -106,6 +106,14 @@ const passGame = () => playMatch({ opts: { teams: [save.team, cleanTeam(guest.te
 
 // Online. The host publishes `go` (who plays, both teams and decks, the seed). After that
 // each coach only publishes picks, and every device simulates the same match from them.
+const inviteLink = (code) => `${location.origin}/#room-${code.toLowerCase()}`;
+async function invite(code, b) { // the phone's own share sheet where there is one
+  const url = inviteLink(code);
+  if (navigator.share) { try { await navigator.share({ title: 'Slapdeck hockey', text: 'Play me at hockey', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; } catch { $('#invite').select(); }
+}
+function fromLink() { const m = /^#room-([a-z]{4})$/i.exec(location.hash); if (!m) return false; history.replaceState(null, '', location.pathname + location.search); lobby(m[1].toUpperCase(), false); return true; }
+addEventListener('hashchange', fromLink);
 const cid = (() => { try { return sessionStorage.cid ??= Math.random().toString(36).slice(2, 12); } catch { return Math.random().toString(36).slice(2, 12); } })();
 async function lobby(code, host) {
   let mine = null, inGame = false, peers = [], seen = 0, lost = false, hist = { g: 0, i: [] }, shifts = 6; const key = `slapdeck.${code}`;
@@ -128,9 +136,9 @@ async function lobby(code, host) {
   const opponent = () => peers.find((p) => !p.me && p.p?.cid && p.p.team);
   function draw() {
     const o = opponent(), others = peers.filter((p) => p.p?.cid);
-    page('Room ' + code, `<div class="win stack mid"><p>Room code</p><div class="code">${code}</div><p class="soft">${inClaude() ? 'Friends open this same page, choose Play a friend, and type the code.' : `Friends open ${esc(location.host)}, choose Play a friend, and type the code.`}</p></div>${lost ? '<p class="gold mid">Lost the connection. Go back and join again.</p>' : ''}
+    page('Room ' + code, `<div class="win stack mid"><p>Room code</p><div class="code">${code}</div><p class="soft">${inClaude() ? 'Friends open this same page, choose Play a friend, and type the code.' : `Friends open ${esc(location.host)}, choose Play a friend, and type the code. Or send them a link straight to this room:`}</p>${inClaude() ? '' : `<input id="invite" type="text" readonly value="${esc(inviteLink(code))}" aria-label="Invite link">${btn('invite', 'Send invite link')}`}</div>${lost ? '<p class="gold mid">Lost the connection. Go back and join again.</p>' : ''}
       <div class="pick">${others.map((p) => { const t = cleanTeam(p.p.team); return `<div class="win row">${crest(t, 4)}<div class="grow"><h3>${esc(t.name)}</h3><p class="soft">${p.me ? 'You' : 'Friend'}${p.p.host ? ', host' : ''}</p></div></div>`; }).join('')}</div>${o ? '' : '<p class="mid">Waiting for a friend to join…</p>'}${host ? `<h3>Length</h3><div class="tabs">${[[6, 'Short'], [9, 'Full']].map(([n, l]) => `<button class="btn sm ${shifts === n ? 'on' : ''}" data-act="len:${n}">${l}</button>`).join('')}</div>` : ''}`,
-    (a, v) => { if (a === 'friend') { room.leave(); room = null; friend(); } else if (a === 'len') { shifts = +v; draw(); } else if (a === 'begin') begin(); }, host ? btn('begin', 'Face off', 'go', '', !o) : `<p class="mid">${o ? 'The host starts the game.' : ''}</p>`, 'friend');
+    (a, v, b) => { if (a === 'friend') { room.leave(); room = null; friend(); } else if (a === 'invite') invite(code, b); else if (a === 'len') { shifts = +v; draw(); } else if (a === 'begin') begin(); }, host ? btn('begin', 'Face off', 'go', '', !o) : `<p class="mid">${o ? 'The host starts the game.' : ''}</p>`, 'friend');
   }
   room.set({ cid, nm: save.team.name.slice(0, 24), host: host ? 1 : 0, team: save.team, deck: save.decks[save.deck].cards, hist, ...(host && hist.go ? { go: hist.go } : {}) });
 }
@@ -199,4 +207,4 @@ function trainer(R, ok) {
   page('Extra practice', R.team.sk.map((p, i) => `<div class="win row"><canvas data-sp="0,${i},2"></canvas><div class="grow stack" style="gap:8px"><h3>${esc(p.name)}</h3><div class="list" style="grid-template-columns:1fr 1fr;gap:9px">${STATS.map((s, k) => btn(`tr:${i},${k}`, `${s} ${p.st[k]}`, 'sm plain', `to ${p.st[k] + 1}`, p.st[k] >= 10)).join('')}</div></div></div>`).join(''), (a, v) => { if (a === 'tr') { run.train(R, ...v.split(',').map(Number)); ok(); } else stop(R); }, '', 'back'); paint(app, [R.team]);
 }
 
-if (save.seen) home(); else { home(); save.seen = true; persist(); }
+if (!fromLink()) home();
