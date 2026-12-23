@@ -1,5 +1,6 @@
 // The season run: map, rewards, shop, events. No DOM, so it can be tested and balanced.
 import { CARDS, CLASSES, GEAR, cardOf } from './cards.js';
+import { rookie, rookies, played, newId, tell, levelFor, cleanCar, PERKS, BENCH_MAX, RETIRE_AFTER } from './career.js';
 import { SIGS } from './style.js';
 import { CLUBS, cleanTeam, clubDeck, STATS } from './teams.js';
 
@@ -12,8 +13,11 @@ const rand = (R) => { const a = (R.seed = (R.seed + 0x6d2b79f5) | 0); let b = Ma
 const choose = (R, a) => a[Math.floor(rand(R) * a.length)];
 
 // Your playstyle comes with you, but only its first signature. The rest are won.
-export function newRun(cls, team, div = 0, seed = 1) {
-  const c = CLASSES[cls], R = { v: 2, seed: seed | 0, cls, div, team: cleanTeam(team), deck: [...c.deck], gear: [c.gear], hearts: 3, cash: 60, row: -1, col: 1, map: [], at: null, offer: null, wins: 0, losses: 0, live: null, over: null };
+export function newRun(cls, team, div = 0, seed = 1, bench = []) {
+  const c = CLASSES[cls], R = { v: 3, todo: [], fallen: [], bench: [], seed: seed | 0, cls, div, team: cleanTeam(team), deck: [...c.deck], gear: [c.gear], hearts: 3, cash: 60, row: -1, col: 1, map: [], at: null, offer: null, wins: 0, losses: 0, live: null, over: null };
+  const r = () => rand(R); // summer heals everything; there is always someone waiting on the bench
+  R.bench = bench.slice(0, BENCH_MAX).map((p) => structuredClone(p)); if (!R.bench.length) R.bench.push(rookie(r, R.team.sk.map((p) => p.name)));
+  for (const p of crew(R)) { p.car ??= cleanCar(); p.car.id ||= newId(r); p.car.hurt = 0; p.st0 = [...p.st]; } fixStar(R, R.team.star);
   R.team.play.s = R.team.play.s.slice(0, 1);
   const league = CLUBS.map((k, i) => i).filter((i) => !CLUBS[i].boss); // everyone meets a shuffled league
   for (let i = league.length - 1; i > 0; i--) { const j = Math.floor(rand(R) * (i + 1)); [league[i], league[j]] = [league[j], league[i]]; }
@@ -46,11 +50,46 @@ export function enter(R, r, k) {
 export const node = (R) => R.map[R.row]?.[R.col];
 export function matchOpts(R) { // you are the home side
   const n = node(R), c = CLUBS[n.club], hard = n.kind === 'final' ? -0.03 : n.kind === 'rival' ? 0.04 : 0, base = clubDeck(c), deck = base.map((e, i) => (i < R.row + R.div * 2 - 3 ? e + '+' : e));
-  return { teams: [R.team, cleanTeam(c, true)], decks: [R.deck, deck], gear: [R.gear, n.kind === 'final' ? ['horseshoe'] : n.kind === 'rival' ? ['elbows'] : []], theme: c.theme, shifts: n.kind === 'final' ? 9 : 6,
+  return { career: [true, false], teams: [R.team, cleanTeam(c, true)], decks: [R.deck, deck], gear: [R.gear, n.kind === 'final' ? ['horseshoe'] : n.kind === 'rival' ? ['elbows'] : []], theme: c.theme, shifts: n.kind === 'final' ? 9 : 6,
     lvl: [0.5, 0.25 + R.row * 0.025 + R.div * 0.06 + hard], skill: Math.min(1, 0.15 + R.row * 0.08 + R.div * 0.15 + hard), seed: Math.floor(rand(R) * 2 ** 31) };
 }
-export function finishGame(R, won) {
-  const n = node(R); R.live = null;
+// --- the people ---
+export const crew = (R) => [...R.team.sk, ...R.bench];
+export const find = (R, id) => crew(R).find((p) => p.car.id === id);
+// One superstar in the whole crew; `or` is the slot to fall back on, else whoever has done most.
+export function fixStar(R, or = -1) {
+  const all = crew(R); let s = all.find((p) => p.car.star) ?? R.team.sk[or] ?? [...all].sort((a, b) => b.car.xp - a.car.xp)[0];
+  for (const p of all) p.car.star = p === s; R.team = { ...R.team, star: R.team.sk.indexOf(s) };
+}
+export const setStar = (R, id) => { for (const p of crew(R)) p.car.star = p.car.id === id; fixStar(R); };
+export const swap = (R, slot, k) => { const a = R.team.sk[slot], b = R.bench[k]; if (!a || !b) return; R.team.sk[slot] = b; R.bench[k] = a; fixStar(R); };
+export function takePerk(R, id, k) { const p = find(R, id); if (!p) return; p.car.spent++; if (!p.car.perks.includes(k)) p.car.perks.push(k); tell(p, `Learned ${PERKS[k].name}.`); }
+// Someone leaves for good. Their place is filled at once; `sign` in R.todo lets you choose who by.
+function farewell(R, p, how, club, kind) {
+  const slot = R.team.sk.indexOf(p), star = p.car.star, r = () => rand(R);
+  R.fallen.push({ p: structuredClone(p), how, club, kind, team: { name: R.team.name, c: R.team.c, pat: R.team.pat, logo: R.team.logo }, note: '' });
+  R.todo.push({ k: 'farewell', id: p.car.id });
+  if (slot >= 0) { const who = rookies(r, 3, crew(R).map((q) => q.name), kind === 'retired' ? p : null); for (const q of who) q.st0 = [...q.st]; R.team.sk[slot] = who[0]; R.todo.push({ k: 'sign', slot, who }); } else R.bench = R.bench.filter((q) => q !== p);
+  p.car.star = false; fixStar(R); if (star) R.todo.push({ k: 'star' });
+}
+export const canRetire = (p) => p.car.seasons >= RETIRE_AFTER || p.car.cups > 0;
+export function retire(R, id) { const p = find(R, id); if (p && canRetire(p)) { const c = p.car; farewell(R, p, `Retired after ${c.seasons} season${c.seasons === 1 ? '' : 's'}${c.cups ? ` and ${c.cups} Cup${c.cups > 1 ? 's' : ''}` : ''}.`, '', 'retired'); } }
+function afterGame(R, won, S, foe) {
+  const r = () => rand(R), lines = [], over = [], mentor = R.team.sk.find((p) => p.car.perks.includes('mentor')), nm = (id) => (S.sk[id] && !S.sk[id].g ? S.teams[S.sk[id].team].sk[S.sk[id].slot].name : '');
+  const rested = R.bench.filter((p) => p.car.hurt && !--p.car.hurt).map((p) => p.car.id);
+  R.team.sk.forEach((p, i) => { const m = { ...S.sk[i].n, beat: nm(S.sk[i].n.beat) }, o = played(p, m, { won, foe: foe.name, score: `${S.score[0]}–${S.score[1]}`, boost: mentor && mentor !== p ? 1.5 : 1, r, by: nm(m.by) }); lines.push(o); if (o.over) over.push([p, o.over]); });
+  R.todo.push({ k: 'report', won, lines, rested, score: [...S.score] });
+  for (const [p, how] of over) { farewell(R, p, how, foe.name, 'fallen'); if (!R.gear.includes('armband')) R.gear.push('armband'); }
+  for (const p of R.team.sk) for (let k = p.car.spent; k < levelFor(p.car); k++) { const pool = Object.keys(PERKS).filter((q) => !p.car.perks.includes(q)); R.todo.push({ k: 'perk', id: p.car.id, of: choose2(r, pool, 2) }); }
+}
+const choose2 = (r, pool, n) => { const out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); return out; };
+// `S` is the finished match; without it only the result counts.
+export function finishGame(R, won, S = null) {
+  const n = node(R); R.live = null; if (S) afterGame(R, won, S, CLUBS[n.club]);
+  settle(R, won, n);
+  if (R.over) for (const p of crew(R)) { p.car.seasons++; if (won) { p.car.cups++; tell(p, 'Lifted the Cup.'); } }
+}
+function settle(R, won, n) {
   if (!won) { R.losses++; R.hearts--; if (R.hearts <= 0) R.over = 'lost'; else if (n.kind !== 'final') R.at = null; return; }
   R.wins++; if (n.kind === 'final') { R.over = 'won'; return; }
   const cash = 25 + R.row * 2 + (n.kind === 'rival' ? 20 : 0) + (R.gear.includes('tickets') ? 20 : 0); R.cash += cash;
@@ -71,7 +110,7 @@ function cardsFor(R, n, luck = 0) {
   }
   return out;
 }
-function gears(R, n) { const pool = Object.keys(GEAR).filter((k) => !R.gear.includes(k)), out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand(R) * pool.length), 1)[0]); return out; }
+function gears(R, n) { const pool = Object.keys(GEAR).filter((k) => !R.gear.includes(k) && !GEAR[k].earned), out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand(R) * pool.length), 1)[0]); return out; }
 const shop = (R) => ({ cards: cardsFor(R, 4, 0.08), gear: gears(R, 2), sold: [], cut: 45, up: 45 });
 export const GEAR_PRICE = 105;
 export const upgradable = (R) => R.deck.map((e, i) => [e, i]).filter(([e]) => !e.endsWith('+'));
@@ -79,6 +118,7 @@ export const upgrade = (R, i) => { if (R.deck[i] && !R.deck[i].endsWith('+')) R.
 export const cut = (R, i) => { if (R.deck.length > 6) R.deck.splice(i, 1); };
 export const train = (R, sk, st, n = 1) => { const p = R.team.sk[sk]; if (p) p.st[st] = Math.min(10, p.st[st] + n); };
 export const heal = (R, n = 1) => { R.hearts = Math.min(4, R.hearts + n); };
+export const treat = (R) => { for (const p of crew(R)) p.car.hurt = 0; };
 
 // `need` disables a choice; `do` returns what happened. `then` opens a picker afterwards.
 export const EVENTS = [

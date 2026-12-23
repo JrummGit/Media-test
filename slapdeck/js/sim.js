@@ -4,7 +4,8 @@
 // A match alternates between decisions and hockey. When `waiting(S)` is not null both
 // teams owe an input; hand them to `advance(S, [home, away])`, then keep calling `step(S)`.
 //   'pick'   { c: [[hand index, skater 0-2], ...] in the order played, d: five playstyle dials (optional) }
-import { cardOf, GEAR } from './cards.js';
+import { cardOf, GEAR, STAR_CARD } from './cards.js';
+import { levelFor } from './career.js';
 import { SIGS, STYLE, levelOf, cleanPlay, cleanDials } from './style.js';
 import { sin, cos, hyp, atan2, wrap, clamp, PI } from './dmath.js';
 import { think, thinkFight } from './ai.js';
@@ -22,21 +23,27 @@ export function rnd(S) { // mulberry32
 const pick = (S, a) => a[Math.floor(rnd(S) * a.length)];
 const shuffle = (S, a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-// opts: teams[2], decks[2], gear[2], lvl[2] (0.5 is even), shifts, seed, theme
+// opts: career[2] (true where skaters' perks and injuries count), teams[2], decks[2], gear[2], lvl[2] (0.5 is even), shifts, seed, theme
 export function createMatch(o) {
   const S = { seed: (o.seed ?? 1) | 0, tick: 0, clock: SHIFT, shift: 0, shifts: o.shifts ?? 6, ot: 0, dec: 0, score: [0, 0], phase: 'pick', pt: 0, stop: 0, teams: o.teams, lvl: o.lvl ?? [0.5, 0.5], theme: o.theme ?? 'arena',
     sk: [], pucks: [], haz: [], ev: [], evn: 0, fight: null, fought: false, poss: -1, goals: [], stats: [0, 1].map(() => ({ shots: 0, hits: 0, saves: 0, fights: 0, cards: 0 })) };
   S.T = [0, 1].map((t) => {
     const gear = o.gear?.[t] ?? [];
     const play = cleanPlay(o.teams[t].play, 9);
-    return { gear, d: play.d, sig: play.s, roles: play.r, sty: { hit: 0, shot: 0, skill: 0, def: 0, chaos: 0 }, up: [], chain: 0, vol: 0, buffs: [], fl: {}, traps: [], played: [], grudge: 0, hype: 0, size: gear.includes('playbook') ? 6 : 5, draw: shuffle(S, [...o.decks[t]]), disc: [], hand: [], energy: 0, nextEnergy: gear.includes('espresso') ? 2 : 0, nextDraw: 0 };
+    return { gear, d: play.d, sig: play.s, roles: play.r, sty: { hit: 0, shot: 0, skill: 0, def: 0, chaos: 0 }, up: [], chain: 0, vol: 0, buffs: [], fl: {}, traps: [], played: [], grudge: 0, hype: 0, size: gear.includes('playbook') ? 6 : 5, draw: shuffle(S, [...o.decks[t]]), disc: [], hand: [], energy: 0, nextEnergy: (gear.includes('espresso') ? 2 : 0) + (gear.includes('armband') ? 1 : 0), nextDraw: 0 };
   });
   for (const t of [0, 1]) { o.teams[t].sk.forEach((p, i) => S.sk.push(mk(S.sk.length, t, i, p))); S.sk.push(mk(S.sk.length, t, 3, o.teams[t].g, true)); }
+  for (const t of [0, 1]) { // the superstar: better at everything, and their card is always in the first hand
+    const i = o.teams[t].star ?? -1, s = i >= 0 ? S.sk[t * 4 + i] : null, T = S.T[t]; T.star = s ? i : -1;
+    if (o.career?.[t]) for (const k of [0, 1, 2]) { const c = o.teams[t].sk[k].car, q = S.sk[t * 4 + k]; if (!c) continue; q.pk = [...c.perks]; q.lame = c.hurt > 0; if (q.pk.includes('hands')) q.st = q.st.map((v, j) => v + (j === 3 ? 2 : 0)); }
+    if (s) { s.star = true; s.st = s.st.map((v) => v + 1); T.draw.push(STAR_CARD[s.trait] + (o.career?.[t] && levelFor(o.teams[t].sk[i].car) >= 3 ? '+' : '')); }
+  }
   for (const s of S.sk) s.role = s.g ? 'free' : S.T[s.team].roles[s.slot];
   lineup(S); openPick(S);
   return S;
 }
-const mk = (id, team, slot, p, g = false) => ({ id, team, slot, g, trait: p.trait, style: p.style, st: p.st ?? [4, 4, 4, 4], x: 0, y: 0, vx: 0, vy: 0, face: team ? PI : 0, down: 0, stun: 0, ice: 0, box: 0, chk: 0, chkCd: 0, slam: false, poke: 0, pokeCd: 0, deke: 0, dekeCd: 0, ghost: 0, magnet: 0, charge: 0, buf: 0, noPick: 0, stam: 100, hustling: false, pose: 'skate', pt: 0, hold: 0, prev: 0, ai: {}, fl: {} });
+const mk = (id, team, slot, p, g = false) => ({ id, team, slot, g, trait: p.trait, style: p.style, st: p.st ?? [4, 4, 4, 4], x: 0, y: 0, vx: 0, vy: 0, face: team ? PI : 0, down: 0, stun: 0, ice: 0, box: 0, chk: 0, chkCd: 0, slam: false, poke: 0, pokeCd: 0, deke: 0, dekeCd: 0, ghost: 0, magnet: 0, charge: 0, buf: 0, noPick: 0, stam: 100, hustling: false, pose: 'skate', pt: 0, hold: 0, prev: 0, ai: {}, fl: {}, pk: [], lame: false, star: false, n: { g: 0, h: 0, fw: 0, fl: 0, dn: 0, by: -1, beat: -1, won: 0 } });
+const pk = (s, k) => s.pk.includes(k);
 
 export const ev = (S, k, x, y, d) => { S.ev.push({ n: ++S.evn, k, x: Math.round(x), y: Math.round(y), d }); if (S.ev.length > 40) S.ev.shift(); };
 const pose = (s, p) => { s.pose = p; s.pt = 0; };
@@ -99,7 +106,7 @@ export function legal(S, t, plays) {
   for (const q of Array.isArray(plays) ? plays : []) {
     const i = q?.[0], sk = [0, 1, 2].includes(q?.[1]) ? q[1] : 0;
     if (!Number.isInteger(i) || !T.hand[i] || seen.has(i)) continue;
-    const c = cardOf(T.hand[i]); if (c.cost > e) continue;
+    const c = cardOf(T.hand[i]); if (c.cost > e || (c.star && (T.star < 0 || S.sk[t * 4 + T.star].box > 0))) continue; // no superstar, no superstar card
     e += c.gain - c.cost; seen.add(i); out.push([i, sk]);
   }
   return { plays: out, energy: e };
@@ -126,7 +133,7 @@ function startShift(S) {
     for (const q of T.played) {
       const c = cardOf(q.e), twice = T.fl.encore && c.id !== 'encore'; if (twice) T.fl.encore = 0;
       for (let n = 0; n < (twice ? 2 : 1); n++) {
-        if (c.on) T.traps.push({ q, on: c.on }); else { let sk = S.sk[t * 4 + q.sk]; if (sk.box) sk = on(S, t)[0] ?? sk; c.play({ S, t, o: 1 - t, sk, u: c.u, A }); q.n++; }
+        if (c.on) T.traps.push({ q, on: c.on }); else { let sk = S.sk[t * 4 + (c.star && T.star >= 0 ? T.star : q.sk)]; if (sk.box) sk = on(S, t)[0] ?? sk; c.play({ S, t, o: 1 - t, sk, u: c.u, A }); q.n++; }
       }
     }
   }
@@ -179,11 +186,11 @@ function shoot(S, s, power, timed = false) {
   if (s.fl.snap) power = Math.max(power, 0.85);
   const aimY = eye ? (rnd(S) < 0.5 ? -1 : 1) * (MOUTH - 4) : clamp((s.ai.aim ?? 0) * 17, -17, 17);
   const err = eye ? 0 : (rnd(S) - 0.5) * (30 - s.st[1] * 2.4) * (0.55 + power * 0.45);
-  let sp = (4 + s.st[1] * 0.28 + power * 2.6) * mod(S, s.team, 'shot') * (cannon ? 1.35 : 1);
+  let sp = (4 + s.st[1] * 0.28 + power * 2.6) * mod(S, s.team, 'shot') * (pk(s, 'rocket') ? 1.12 : 1) * (cannon ? 1.35 : 1);
   const a = atan2(CY + aimY + err - p.y, gx - p.x);
   const off = curve ? (p.y > CY ? 1 : -1) * 0.38 : 0;
   Object.assign(p, { by: -1, vx: cos(a + off) * sp, vy: sin(a + off) * sp, last: s.id, shot: 1, passTo: -1, roll: 0, curve: curve ? 1 : 0,
-    acc: (eye ? 0.34 : 0) + (cannon ? 0.42 : 0) + (curve ? 0.34 : 0) + (s.trait === 'sniper' ? 0.05 : 0) + (s.fl.acc ?? 0) + (timed && F.one ? F.one * 0.12 : 0) + (sig(S, s.team, 'volume') ? Math.min(8, T.vol) * 0.035 : 0) + (s.hot ? 0.06 : 0) + levelOf(T.sty.shot) * 0.06 - T.d[1] * (T.d[1] < 0 ? 0.06 : 0.02) + (s.fed > 0 ? Math.max(0, T.d[0]) * 0.06 : 0) + s.st[1] * 0.012 + power * 0.06, cannon });
+    acc: (eye ? 0.34 : 0) + (cannon ? 0.42 : 0) + (curve ? 0.34 : 0) + (s.trait === 'sniper' ? 0.05 : 0) + (s.fl.acc ?? 0) + (timed && F.one ? F.one * 0.12 : 0) + (sig(S, s.team, 'volume') ? Math.min(8, T.vol) * 0.035 : 0) + (s.hot ? 0.06 : 0) + (pk(s, 'clutch') && S.shift >= S.shifts * 2 / 3 && S.score[s.team] <= S.score[1 - s.team] ? 0.15 : 0) + levelOf(T.sty.shot) * 0.06 - T.d[1] * (T.d[1] < 0 ? 0.06 : 0.02) + (s.fed > 0 ? Math.max(0, T.d[0]) * 0.06 : 0) + s.st[1] * 0.012 + power * 0.06, cannon });
   if (inNet(p.x, p.y)) { p.x = s.x; p.y = s.y; }
   s.noPick = 20; s.charge = 0; s.face = a; pose(s, 'shoot'); S.stats[s.team].shots++;
   ev(S, cannon ? 'cannon' : 'shot', s.x, s.y, power);
@@ -217,15 +224,15 @@ function take(S, s, p) {
 function hit(S, s, v) {
   const slam = s.slam || s.fl.slam > 0 || has(S, s.team, 'slam'); if (s.fl.slam) s.fl.slam--; if (s.fl.hunt) s.fl.hunt--;
   const speed = hyp(s.vx - v.vx, s.vy - v.vy);
-  const force = (0.75 + s.st[2] * 0.1) * mod(S, s.team, 'check') * (s.trait === 'enforcer' ? 1.15 : 1) * (s.role === 'hunter' ? 1.2 : 1) * clamp(speed / 3, 0.6, 1.4);
+  const force = (0.75 + s.st[2] * 0.1) * mod(S, s.team, 'check') * (s.trait === 'enforcer' ? 1.15 : 1) * (s.role === 'hunter' ? 1.2 : 1) * (pk(s, 'wrecker') ? 1.2 : 1) * clamp(speed / 3, 0.6, 1.4);
   const r = force / (0.8 + v.st[2] * 0.08), a = atan2(v.y - s.y, v.x - s.x), k = 1.8 + r * 1.3;
-  s.chk = 0; s.vx *= 0.3; s.vy *= 0.3; S.stats[s.team].hits++;
+  s.chk = 0; s.vx *= 0.3; s.vy *= 0.3; S.stats[s.team].hits++; s.n.h++;
   const T = S.T[v.team], F = S.T[s.team].fl;
   if (sig(S, s.team, 'blood') && (F.blood = (F.blood ?? 0) + 1) <= 10) buff(S, s.team, 'speed', 1.03);
   hype(S, s.team, 0.6 + (S.T[s.team].fl.hitHype ?? 0));
   if (S.T[s.team].gear.includes('rat') || s.trait === 'pest') { T.hype = Math.max(0, T.hype - 0.5); hype(S, s.team, 0.5); }
   grudge(S, v.team, 3 + r * 4 + (s.trait === 'pest' ? 4 : 0));
-  if (slam || r > 0.95) { floor(S, v, clamp(46 + r * 24, 55, 105), cos(a) * k, sin(a) * k); S.stop = 5; ev(S, 'bighit', v.x, v.y, r); }
+  if (slam || r > 0.95) { v.n.dn++; v.n.by = s.id; floor(S, v, clamp(46 + r * 24, 55, 105), cos(a) * k, sin(a) * k); S.stop = 5; ev(S, 'bighit', v.x, v.y, r); }
   else { loosen(S, v, cos(a) * 2.2, sin(a) * 2.2); v.stun = 24; v.vx += cos(a) * k * 0.7; v.vy += sin(a) * k * 0.7; pose(v, 'hurt'); S.stop = 2; ev(S, 'hit', v.x, v.y, r); }
   if (s.fl.brawl) fight(S, s, v, s.fl.brawl > 1 ? 25 : 0); else if (S.T[0].grudge >= 100 || S.T[1].grudge >= 100) fight(S, s, v, 0);
 }
@@ -235,7 +242,7 @@ export const MOVES = { jab: { at: 8, len: 20 }, hay: { at: 27, len: 46 }, stag: 
 function fight(S, a, b, handicap) {
   if (!a || !b || S.phase !== 'play' || S.fought) return;
   S.fought = true; a.fl.brawl = 0;
-  const F = [a, b].map((s) => { const m = 70 + s.st[2] * 5 + (s.trait === 'enforcer' ? 25 : 0) + bonus(S, s.team); return { id: s.id, hp: m, max: m, mv: null, t: 0, prev: 255 }; });
+  const F = [a, b].map((s) => { const m = 70 + s.st[2] * 5 + (s.trait === 'enforcer' ? 25 : 0) + bonus(S, s.team) + (pk(s, 'iron') ? 20 : 0) - (s.lame ? 15 : 0); return { id: s.id, hp: m, max: m, mv: null, t: 0, prev: 255 }; });
   F[1].hp -= handicap;
   for (const f of F) S.stats[S.sk[f.id].team].fights++;
   for (const s of [a, b]) loosen(S, s, 0, 0);
@@ -268,6 +275,7 @@ function stepFight(S) {
 }
 function endFight(S) {
   const w = S.sk[S.fight.F[S.fight.win].id], l = S.sk[S.fight.F[1 - S.fight.win].id];
+  w.n.fw++; w.n.beat = l.id; l.n.fl++; l.n.by = w.id;
   S.fight = null; S.T[0].grudge = S.T[1].grudge = 0; hype(S, w.team, 4); buff(S, w.team, 'speed', 1.15); // the bench is fired up
   if (sig(S, w.team, 'villain')) S.T[w.team].nextEnergy += 2;
   S.phase = 'ready'; S.pt = 45; box(S, l, 12, 'Lost the scrap');
@@ -375,10 +383,10 @@ function skater(S, s) {
 
   // skating
   s.hustling = !!(b & B.HUSTLE) && s.stam > 0 && (x || y) && s.charge === 0;
-  s.stam = clamp(s.stam + (s.hustling ? (s.trait === 'speedster' || s.role === 'hunter' ? -0.4 : -0.8) : 0.33), s.hustling ? -20 : -20, 100);
+  s.stam = clamp(s.stam + (s.hustling ? (s.trait === 'speedster' || s.role === 'hunter' ? -0.4 : -0.8) * (s.hustling && pk(s, 'engine') ? 0.5 : 1) : 0.33), s.hustling ? -20 : -20, 100);
   if (s.stam <= 0) s.hustling = false;
   s.held = p ? Math.min(180, (s.held ?? 0) + 1) : 0;
-  const max = (1.45 + s.st[0] * 0.095) * (s.hot ? 1.08 : 1) * (p && s.fed > 0 ? 1 + Math.max(0, T.d[0]) * 0.07 : 1) * (sig(S, s.team, 'solo') ? 1 + s.held / 900 : 1) * mod(S, s.team, 'speed') * (s.hustling ? 1.28 : 1) * (p ? 0.94 : 1) * (s.charge > 0 ? 0.6 : 1) * (0.9 + S.lvl[s.team] * 0.16);
+  const max = (1.45 + s.st[0] * 0.095) * (s.hot ? 1.08 : 1) * (s.fl.fast ?? 1) * (pk(s, 'wheels') ? 1.05 : 1) * (s.lame ? 0.93 : 1) * (p && s.fed > 0 ? 1 + Math.max(0, T.d[0]) * 0.07 : 1) * (sig(S, s.team, 'solo') ? 1 + s.held / 900 : 1) * mod(S, s.team, 'speed') * (s.hustling ? 1.28 : 1) * (p ? 0.94 : 1) * (s.charge > 0 ? 0.6 : 1) * (0.9 + S.lvl[s.team] * 0.16);
   if (s.deke > 0) { s.x += s.vx; s.y += s.vy; }
   else {
     const g = x || y ? 0.085 + s.st[3] * 0.004 : 0.035;
@@ -405,7 +413,7 @@ function tryPoke(S, s) {
     s.poke = 0;
     if (v.ghost > 0) return;
     if (v.deke > 0) { s.stun = 26; pose(s, 'hurt'); hype(S, v.team, 1); ev(S, 'whiff', v.x, v.y, 'Undressed!'); return; }
-    if (has(S, s.team, 'poke') || rnd(S) < 0.42 + (s.st[3] - v.st[3]) * 0.06 + (s.role === 'anchor' ? 0.3 : 0)) {
+    if (has(S, s.team, 'poke') || rnd(S) < 0.42 + (s.st[3] - v.st[3]) * 0.06 + (s.role === 'anchor' ? 0.3 : 0) + (pk(s, 'thief') ? 0.22 : 0)) {
       const a = atan2(s.y - v.y, s.x - v.x) + (rnd(S) - 0.5); loosen(S, v, cos(a) * 2.4, sin(a) * 2.4); v.noPick = 34; hype(S, s.team, 0.4); ev(S, 'steal', p.x, p.y);
       if (sig(S, s.team, 'pounce')) buff(S, s.team, 'speed', 1.3, 120);
     }
@@ -499,6 +507,7 @@ function goal(S, t, p, gx, y) {
   const by = S.sk[p.last], own = !by || by.team !== t; S.score[t]++;
   p.x = gx + (gx === GR ? 8 : -8); p.y = y; p.vx = p.vy = 0; S.pucks = [p];
   hype(S, t, 1); hype(S, 1 - t, 2);
+  if (by && !own) { by.n.g++; if (S.ot) by.n.won = 1; hype(S, t, (by.star ? 2 : 0) + (pk(by, 'showtime') ? 3 : 0)); }
   S.phase = 'goal'; S.pt = 170; S.scorer = by && !own ? by.id : -1; S.goals.push([t, S.shift, S.scorer]);
   S.T[t].vol = 0; if (by && !own && sig(S, t, 'hot')) by.hot = 1;
   if (S.T[t].gear.includes('cowbell')) S.T[t].nextEnergy++;
