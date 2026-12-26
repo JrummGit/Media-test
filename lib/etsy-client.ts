@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { inventoryWithPrice, type EtsyInventory } from "@/lib/refresh-shape";
+import type { EtsyCarrier, EtsyShippingProfile } from "@/lib/shop-plan";
 import type { EtsyListing, EtsyReceipt } from "@/lib/sheet";
 import { serviceDb } from "@/lib/supabase/service";
 
@@ -10,7 +11,8 @@ import { serviceDb } from "@/lib/supabase/service";
  */
 const API = "https://api.etsy.com/v3";
 // transactions_r: read orders for the Google Sheets sales tab.
-export const ETSY_SCOPES = ["listings_r", "listings_w", "shops_r", "transactions_r"];
+// shops_w: create shop sections and change shipping profiles (Shop setup page).
+export const ETSY_SCOPES = ["listings_r", "listings_w", "shops_r", "shops_w", "transactions_r"];
 
 export const etsyConfigured = () => Boolean(process.env.ETSY_KEYSTRING && process.env.ETSY_SHARED_SECRET);
 const keystring = () => process.env.ETSY_KEYSTRING!;
@@ -261,11 +263,15 @@ export async function getListing(listingId: number): Promise<EtsyListing> {
 }
 
 /** Changes a listing's title, tags or auto-renew. Tags are sent comma-separated. */
-export async function updateListing(listingId: number, fields: { title?: string; tags?: string[]; should_auto_renew?: boolean }) {
+export async function updateListing(
+  listingId: number,
+  fields: { title?: string; tags?: string[]; should_auto_renew?: boolean; shop_section_id?: number },
+) {
   const body = new URLSearchParams();
   if (fields.title !== undefined) body.set("title", fields.title);
   if (fields.tags !== undefined) body.set("tags", fields.tags.join(","));
   if (fields.should_auto_renew !== undefined) body.set("should_auto_renew", String(fields.should_auto_renew));
+  if (fields.shop_section_id !== undefined) body.set("shop_section_id", String(fields.shop_section_id));
   if (![...body.keys()].length) return;
   await shopCall(`/application/shops/{shop_id}/listings/${listingId}`, { method: "PATCH", body });
 }
@@ -283,4 +289,66 @@ export async function setListingPrice(listingId: number, priceCents: number, fal
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+// ---- Shop setup: sections and shipping ----------------------------------------
+
+export async function listShopSections(): Promise<{ shop_section_id: number; title: string }[]> {
+  const r = await shopCall<{ results: { shop_section_id: number; title: string }[] }>("/application/shops/{shop_id}/sections");
+  return r.results;
+}
+
+export async function createShopSection(title: string): Promise<number> {
+  const r = await shopCall<{ shop_section_id: number }>("/application/shops/{shop_id}/sections", {
+    method: "POST",
+    body: new URLSearchParams({ title }),
+  });
+  return r.shop_section_id;
+}
+
+/** Every shipping profile with its destinations and upgrades. */
+export async function listShippingProfilesFull(): Promise<EtsyShippingProfile[]> {
+  const r = await shopCall<{ results: EtsyShippingProfile[] }>("/application/shops/{shop_id}/shipping-profiles");
+  return r.results.filter((p) => !p.is_deleted);
+}
+
+export async function listUsCarriers(): Promise<EtsyCarrier[]> {
+  const r = await call<{ results: EtsyCarrier[] }>(null, "/application/shipping-carriers?origin_country_iso=US");
+  return r.results;
+}
+
+export async function updateShippingDestination(
+  profileId: number,
+  destinationId: number,
+  f: { primary: number; secondary: number; carrierId: number; mailClass: string },
+) {
+  const body = new URLSearchParams({
+    primary_cost: f.primary.toFixed(2),
+    secondary_cost: f.secondary.toFixed(2),
+    destination_country_iso: "US",
+    shipping_carrier_id: String(f.carrierId),
+    mail_class: f.mailClass,
+  });
+  await shopCall(`/application/shops/{shop_id}/shipping-profiles/${profileId}/destinations/${destinationId}`, { method: "PUT", body });
+}
+
+export async function createShippingUpgrade(
+  profileId: number,
+  u: { name: string; price: number; secondaryPrice: number; carrierId: number | null; mailClass: string | null },
+) {
+  const body = new URLSearchParams({
+    type: "0",
+    upgrade_name: u.name,
+    price: u.price.toFixed(2),
+    secondary_price: u.secondaryPrice.toFixed(2),
+  });
+  if (u.carrierId && u.mailClass) {
+    body.set("shipping_carrier_id", String(u.carrierId));
+    body.set("mail_class", u.mailClass);
+  } else {
+    // Etsy needs a delivery estimate one way or the other.
+    body.set("min_delivery_days", "2");
+    body.set("max_delivery_days", "5");
+  }
+  await shopCall(`/application/shops/{shop_id}/shipping-profiles/${profileId}/upgrades`, { method: "POST", body });
 }

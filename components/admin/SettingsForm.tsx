@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { disconnectEtsy, resetSheetLinks, saveListingRules } from "@/app/admin/actions";
@@ -164,11 +165,15 @@ export function SettingsForm({ initial, notice, claudeReady, etsy, sheet }: Prop
             </div>
             {etsy.connection.missingScopes.length > 0 && (
               <p className="rounded-md border border-mustard/40 bg-mustard/10 p-3 text-sm">
-                The Google Sheet&apos;s sales tab needs permission to see your Etsy orders.{" "}
+                Some features (the Google Sheet&apos;s sales tab, Shop setup) need more Etsy permissions than this connection has.{" "}
                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                 <a href="/api/etsy/connect" className="font-semibold text-mustard underline">Reconnect Etsy</a> and approve it once.
               </p>
             )}
+            <p className="text-sm">
+              <Link href="/admin/shop-setup" className="text-teal underline">Shop setup →</Link>{" "}
+              <span className="text-cream-dim">shop sections and Media Mail shipping, reviewed before anything changes.</span>
+            </p>
             {etsy.optionsError && <p className="rounded-md bg-tape/20 p-3 text-sm text-tape">{etsy.optionsError}</p>}
             {etsy.options && (
               <>

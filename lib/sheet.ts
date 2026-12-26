@@ -25,6 +25,7 @@ export interface EtsyListing {
   /** Etsy renews it for another $0.20 every four months while unsold. */
   should_auto_renew?: boolean;
   description?: string;
+  shop_section_id?: number | null;
   /** Only when asked for with includes=Images. */
   images?: { url_75x75?: string; url_170x135?: string; rank?: number }[];
 }
