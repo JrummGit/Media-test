@@ -13,6 +13,7 @@ import {
   type TaxonomyOption,
 } from "@/lib/etsy-client";
 import { getRules, getSheetToken } from "@/lib/settings";
+import { PasswordForm } from "@/components/admin/PasswordForm";
 import { SettingsForm, type EtsyOptions } from "@/components/admin/SettingsForm";
 
 export default function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
@@ -35,7 +36,7 @@ const NOTICES: Record<string, string> = {
 };
 
 async function Settings({ searchParams }: { searchParams: PageProps<"/admin/settings">["searchParams"] }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const status = (await searchParams).etsy;
   const [rules, connection, sheetToken] = await Promise.all([getRules(), etsyConfigured() ? getConnection() : null, getSheetToken()]);
   const h = await headers();
@@ -60,6 +61,7 @@ async function Settings({ searchParams }: { searchParams: PageProps<"/admin/sett
   }
 
   return (
+    <>
     <SettingsForm
       initial={rules}
       notice={typeof status === "string" ? NOTICES[status] ?? null : null}
@@ -67,5 +69,7 @@ async function Settings({ searchParams }: { searchParams: PageProps<"/admin/sett
       etsy={{ configured: etsyConfigured(), connection, options, optionsError }}
       sheet={sheet}
     />
+    <PasswordForm email={admin.email} />
+    </>
   );
 }
